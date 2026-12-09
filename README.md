@@ -11,6 +11,14 @@ publication-ready figure — all locally, with no server and no data leaving you
 
 *Example: a real outbreak dataset (412 genomes) rendered with TreeWeaver.*
 
+> **✨ New in v1.0.0**
+> - **Save As export** — native folder + custom file-name picker for SVG/PNG/PDF/HTML and sample/matrix saves (in-page name dialog fallback on `file://` pages)
+> - **Multi-node selection** — click nodes to toggle them in/out of the selection (amber rings), then save the combined samples + sub-matrix in one go
+> - **Unscaled (raw) layout** — true scale: 1 SNP = 1 graph unit, MDS-based like SNP-weighted (√SNP)
+> - **Natural MST tie-breaking** — Prim, Kruskal, and Borůvka now visibly differ on ties (always the same total weight)
+> - **Wadsworth Center branding + About tab**, hover explanations for every MST/layout option, Node size defaults to 0.3, and Play auto-starts when switching layouts
+> - Validated on a synthetic 50-sample matrix with known ground truth — see [`docs/validation.html`](docs/validation.html)
+
 ---
 
 ## Features
