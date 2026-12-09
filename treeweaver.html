@@ -3,16 +3,19 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Minimum spanning tree (SNP distances)</title>
+<title>TreeWeaver — Wadsworth Center, New York State | Minimum spanning trees from SNP distances</title>
+<meta name="description" content="TreeWeaver: interactive minimum spanning trees from SNP distance matrices. Wadsworth Center, New York State Department of Health, New York State.">
+<meta name="theme-color" content="#43285D">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2343285D'/%3E%3Cpath d='M9 22 L16 10 L23 20 M16 10 L23 20' stroke='%23F6A704' stroke-width='2' fill='none'/%3E%3Ccircle cx='9' cy='22' r='3.5' fill='white'/%3E%3Ccircle cx='16' cy='10' r='3.5' fill='white'/%3E%3Ccircle cx='23' cy='20' r='3.5' fill='white'/%3E%3C/svg%3E">
 <style>
   html, body { margin: 0; height: 100%; font-family: -apple-system, Segoe UI, Roboto, sans-serif; }
   #graph { width: 100vw; height: 100vh; display: block; background: #ffffff; cursor: grab; touch-action: none; }
-  #toolbar { position: fixed; top: 10px; left: 10px; right: 10px; z-index: 10; display: flex;
+  #toolbar { position: fixed; top: 92px; left: 10px; right: 10px; z-index: 10; display: flex;
              flex-wrap: wrap; gap: 8px; align-items: center; }
   #toolbar button { font-size: 13px; padding: 5px 10px; border: 1px solid #bbb; border-radius: 5px;
                     background: #f7f7f7; cursor: pointer; }
   #toolbar button:hover { background: #eaeaea; }
-  #toolbar button.active { background: #d7e8ff; border-color: #7aa7e0; }
+  #toolbar button.active { background: #e3e0ee; border-color: #43285D; }
   #toolbar label { font-size: 12px; color: #333; display: flex; align-items: center; gap: 4px;
                    background: rgba(255,255,255,0.92); padding: 3px 8px; border-radius: 5px;
                    border: 1px solid #ddd; }
@@ -29,7 +32,7 @@
   #tooltip button:hover { background: #eaeaea; }
   #toolbar input[type=color] { width: 26px; height: 20px; padding: 0; border: 1px solid #bbb;
                                border-radius: 4px; background: #fff; cursor: pointer; }
-  #legend { position: fixed; top: 52px; right: 10px; z-index: 10; display: none;
+  #legend { position: fixed; top: 140px; right: 10px; z-index: 10; display: none;
             background: rgba(255,255,255,0.95); border: 1px solid #bbb; border-radius: 6px;
             padding: 6px 10px; font-size: 12px; max-width: 240px; max-height: 70vh;
             overflow-y: auto; box-shadow: 0 2px 6px rgba(0,0,0,0.15); }
@@ -38,9 +41,101 @@
   #legendItems .swatch { width: 12px; height: 12px; border-radius: 50%; border: 1px solid #555;
                          flex: none; display: inline-block; }
   #legendItems .count { color: #888; font-size: 11px; }
+
+  /* Official NY State / NYSDOH-Wadsworth palette (checked live, Dec 2026):
+     ny.gov theme-strong #0E324F, outline #154973, accent #FACE00;
+     wadsworth.org DOH header #43285D, secondary #523178, accent #D5820D,
+     amber #F6A704, link blue #0077C8, pale #D4D5E3. Wordmark recreated as
+     text/inline SVG so this single file keeps working fully offline. */
+  :root { --ny-blue:#154973; --ny-blue-dark:#0E324F; --ny-yellow:#FACE00;
+          --doh-purple:#43285D; --doh-purple-2:#523178; --doh-orange:#D5820D;
+          --wadsworth-amber:#F6A704; --doh-link:#0077C8; --doh-pale:#D4D5E3; }
+  #brandbar { position: fixed; top: 0; left: 0; right: 0; z-index: 30; color: #fff;
+              font-family: "Proxima Nova", -apple-system, Segoe UI, Roboto, sans-serif; }
+  #brandbar .pre { display: flex; justify-content: space-between; align-items: center;
+                   background: #fff; color: var(--ny-blue-dark); height: 28px; padding: 0 14px;
+                   font-size: 12px; border-bottom: 1px solid #d7e1e8; }
+  #brandbar .pre .ny { font-weight: 800; letter-spacing: .02em; }
+  #brandbar .pre .ny span { color: var(--doh-orange); }
+  #brandbar .pre nav a { color: var(--ny-blue); text-decoration: none; margin-left: 14px; }
+  #brandbar .pre nav a:hover { text-decoration: underline; }
+  #brandbar .main { display: flex; justify-content: space-between; align-items: center; gap: 12px;
+                    background: linear-gradient(90deg, var(--doh-purple), var(--doh-purple-2));
+                    border-bottom: 3px solid var(--wadsworth-amber); padding: 8px 14px; min-height: 52px; box-sizing: border-box; }
+  #brandbar .lockup { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  #brandbar .mark { flex: none; }
+  #brandbar .eyebrow { font-size: 10px; letter-spacing: .14em; text-transform: uppercase; opacity: .85; }
+  #brandbar .name { font-size: 18px; font-weight: 800; line-height: 1.15; }
+  #brandbar .tag { font-size: 11px; font-style: italic; opacity: .85; }
+  #brandbar .divider { width: 1px; align-self: stretch; background: rgba(255,255,255,.35); margin: 2px 2px; }
+  #brandbar .appname { font-size: 17px; font-weight: 800; }
+  #brandbar .appsub { font-size: 11px; opacity: .85; }
+  #aboutBtn { flex: none; font-size: 13px; font-weight: 700; padding: 6px 16px; border-radius: 999px;
+              border: 1.5px solid var(--wadsworth-amber); background: transparent; color: #fff; cursor: pointer; }
+  #aboutBtn:hover, #aboutBtn:focus-visible { background: var(--wadsworth-amber); color: #231400; }
+  #credit { position: fixed; right: 10px; bottom: 10px; z-index: 10; font-size: 11px; color: #333;
+            background: rgba(255,255,255,.92); border: 1px solid #ddd; border-left: 3px solid var(--doh-purple);
+            border-radius: 5px; padding: 4px 8px; }
+  #credit b { color: var(--doh-purple); }
+  #aboutOverlay { position: fixed; inset: 0; z-index: 50; display: none; align-items: center;
+                  justify-content: center; background: rgba(14,50,79,.55); padding: 16px; }
+  #aboutOverlay.open { display: flex; }
+  .about-panel { background: #fff; color: #222; width: min(680px, 100%); max-height: 88vh; overflow-y: auto;
+                 border-radius: 10px; box-shadow: 0 12px 40px rgba(0,0,0,.35); border-top: 6px solid var(--doh-purple); }
+  .about-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px;
+                background: var(--doh-purple); color: #fff; padding: 16px 20px; border-bottom: 3px solid var(--wadsworth-amber); }
+  .about-head h2 { margin: 0; font-size: 22px; }
+  .about-head .sub { font-size: 12px; opacity: .9; margin-top: 2px; }
+  #aboutClose { flex: none; font-size: 20px; line-height: 1; width: 32px; height: 32px; border-radius: 50%;
+                border: 1.5px solid var(--wadsworth-amber); background: transparent; color: #fff; cursor: pointer; }
+  #aboutClose:hover { background: var(--wadsworth-amber); color: #231400; }
+  .about-body { padding: 16px 20px 20px; font-size: 14px; line-height: 1.55; }
+  .about-body h3 { color: var(--doh-purple); margin: 18px 0 6px; font-size: 15px; }
+  .about-body h3:first-child { margin-top: 0; }
+  .about-body a { color: var(--doh-link); }
+  .ack { background: #f1f4f7; border-left: 4px solid var(--wadsworth-amber); padding: 10px 14px; border-radius: 0 6px 6px 0; }
+  .about-body ul { margin: 6px 0; padding-left: 20px; }
+  .about-foot { font-size: 12px; color: #555; border-top: 1px solid #d7e1e8; padding-top: 10px; margin-top: 16px; }
+  @media (max-width: 640px) {
+    #brandbar .tag, #brandbar .appsub, #brandbar .pre nav { display: none; }
+    #brandbar .name { font-size: 15px; } #brandbar .appname { font-size: 15px; }
+  }
+
+  #helpTip { position: fixed; display: none; z-index: 40; pointer-events: none;
+             background: var(--ny-blue-dark); color: #fff; border: 1px solid var(--wadsworth-amber);
+             border-radius: 6px; padding: 8px 11px; font-size: 12px; line-height: 1.45;
+             max-width: 330px; box-shadow: 0 4px 14px rgba(0,0,0,0.3); }
+  #mstLabel, #layoutLabel { cursor: help; }
+  #mstLabel:focus-visible, #layoutLabel:focus-visible { outline: 2px solid var(--doh-purple); outline-offset: 1px; }
 </style>
 </head>
 <body>
+<header id="brandbar">
+  <div class="pre">
+    <div class="ny">New York <span>State</span></div>
+    <nav aria-label="New York State">
+      <a href="https://www.ny.gov/services" target="_blank" rel="noopener">Services</a>
+      <a href="https://www.governor.ny.gov/news" target="_blank" rel="noopener">News</a>
+      <a href="https://www.ny.gov/agencies" target="_blank" rel="noopener">Government</a>
+    </nav>
+  </div>
+  <div class="main">
+    <div class="lockup">
+      <svg class="mark" width="38" height="38" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><rect width="32" height="32" rx="6" fill="rgba(255,255,255,0.12)"/><path d="M9 22 L16 10 L23 20 M16 10 L23 20" stroke="#F6A704" stroke-width="2" fill="none"/><circle cx="9" cy="22" r="3.2" fill="#fff"/><circle cx="16" cy="10" r="3.2" fill="#fff"/><circle cx="23" cy="20" r="3.2" fill="#fff"/></svg>
+      <div>
+        <div class="eyebrow">New York State Department of Health</div>
+        <div class="name">Wadsworth Center</div>
+        <div class="tag">Science in Pursuit of Health</div>
+      </div>
+      <div class="divider" aria-hidden="true"></div>
+      <div>
+        <div class="appname">TreeWeaver</div>
+        <div class="appsub">Minimum spanning trees from SNP distances</div>
+      </div>
+    </div>
+    <button id="aboutBtn" type="button" aria-haspopup="dialog" aria-controls="aboutOverlay">About</button>
+  </div>
+</header>
 <div id="toolbar">
   <label>Matrix <input type="file" id="matrixFile" accept=".tsv,.txt,.csv,.tab"></label>
   <button id="play">&#9654; Play</button>
@@ -50,14 +145,14 @@
   <button id="zin">Zoom +</button>
   <button id="zout">Zoom &minus;</button>
   <button id="fit">Fit</button>
-  <label>MST <select id="mstAlgo"><option value="prim">Prim</option><option value="kruskal">Kruskal</option><option value="boruvka">Boruvka</option></select></label>
+  <label id="mstLabel" tabindex="0" title="Hover for an explanation">MST <select id="mstAlgo"><option value="prim">Prim</option><option value="kruskal">Kruskal</option><option value="boruvka">Boruvka</option></select></label>
   <label>Collapse <select id="collapse"><option value="0">0</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="8">8</option><option value="10">10</option></select></label>
-  <label>Layout <select id="layoutMode"><option value="spring">Spring</option><option value="snp">SNP-weighted repulsion</option><option value="stress">Stress (MDS)</option><option value="stiff">Stiff springs</option></select></label>
+  <label id="layoutLabel" tabindex="0" title="Hover for an explanation">Layout <select id="layoutMode"><option value="spring">Spring</option><option value="snp">SNP-weighted (MDS)</option><option value="stiff">Stiff springs</option><option value="raw">Unscaled (raw)</option></select></label>
   <label>Repulsion <input type="range" id="repulsion" min="0.1" max="50" step="0.1" value="10"><span class="val" id="repulsionVal">10.0</span></label>
   <label>Attraction <input type="range" id="attraction" min="0.1" max="10" step="0.1" value="0.1"><span class="val" id="attractionVal">0.1</span></label>
   <label>Speed <input type="range" id="speed" min="1" max="20" step="1" value="10"><span class="val" id="speedVal">10</span></label>
   <label>Label size <input type="range" id="labelScale" min="0.3" max="3" step="0.1" value="1"><span class="val" id="labelScaleVal">1.0</span></label>
-  <label>Node size <input type="range" id="nodeScale" min="0.3" max="3" step="0.1" value="1"><span class="val" id="nodeScaleVal">1.0</span></label>
+  <label>Node size <input type="range" id="nodeScale" min="0.3" max="3" step="0.1" value="0.3"><span class="val" id="nodeScaleVal">0.3</span></label>
   <label>Edge font <input type="range" id="edgeFont" min="4" max="24" step="1" value="11"><span class="val" id="edgeFontVal">11</span></label>
   <label>Edge width <input type="range" id="edgeWidth" min="0.5" max="6" step="0.1" value="1.2"><span class="val" id="edgeWidthVal">1.2</span></label>
   <label>Metadata <input type="file" id="metaFile" accept=".tsv,.txt,.csv,.tab"></label>
@@ -66,10 +161,58 @@
   <label id="mixedColorLabel">Mixed <input type="color" id="mixedColor" value="#8a8a8a"></label>
   <button id="legendToggle" style="display:none">Legend</button>
 </div>
+<div id="aboutOverlay" role="dialog" aria-modal="true" aria-labelledby="aboutTitle">
+  <div class="about-panel">
+    <div class="about-head">
+      <div>
+        <h2 id="aboutTitle">About TreeWeaver</h2>
+        <div class="sub">Wadsworth Center &middot; New York State Department of Health &middot; New York State</div>
+      </div>
+      <button id="aboutClose" type="button" aria-label="Close About">&times;</button>
+    </div>
+    <div class="about-body">
+      <div class="ack">
+        <b>Acknowledgement.</b> TreeWeaver is provided by the <b>Wadsworth Center</b>,
+        <b>New York State Department of Health</b>, on behalf of <b>New York State</b>.
+        The Wadsworth Center&rsquo;s motto is &ldquo;Science in Pursuit of Health.&rdquo;
+      </div>
+      <h3>What it does</h3>
+      <p>TreeWeaver turns a pairwise distance matrix (for example, SNP distances between
+      genomes) into an interactive minimum spanning tree (MST) in your browser. Upload a
+      matrix, watch the tree relax into place, collapse closely related samples, colour
+      nodes by metadata, and export the result as SVG, PNG, PDF, or a standalone HTML file.</p>
+      <h3>How to use it</h3>
+      <ul>
+        <li><b>Matrix</b> &mdash; upload a tab-separated distance matrix (first row and column are sample names).</li>
+        <li><b>Play / Reset</b> &mdash; relax the layout, then tune Repulsion, Attraction, and Speed.</li>
+        <li><b>MST, Collapse, Layout</b> &mdash; choose the tree algorithm (Prim, Kruskal, Boruvka), the SNP collapse threshold, and the layout mode.</li>
+        <li><b>Metadata</b> &mdash; optionally upload a metadata table and colour nodes by any column (pie chart or mixed colour).</li>
+        <li><b>Download</b> &mdash; export the current view; hover a node to download its sample list and sub-matrix.</li>
+      </ul>
+      <h3>Privacy</h3>
+      <p>TreeWeaver is a single HTML file with no dependencies and no server. Everything runs
+      locally in your browser &mdash; no data leaves your machine.</p>
+      <h3>Official sites</h3>
+      <ul>
+        <li><a href="https://www.wadsworth.org/" target="_blank" rel="noopener">Wadsworth Center</a> &mdash; wadsworth.org</li>
+        <li><a href="https://www.health.ny.gov/" target="_blank" rel="noopener">New York State Department of Health</a> &mdash; health.ny.gov</li>
+        <li><a href="https://www.ny.gov/" target="_blank" rel="noopener">New York State</a> &mdash; ny.gov</li>
+      </ul>
+      <div class="about-foot">
+        Branding follows official New York State / NYSDOH signage and colours
+        (ny.gov blues #154973 / #0E324F; Wadsworth Center / DOH header #43285D with
+        #D5820D and #F6A704 accents), recreated as text and inline SVG so this file
+        works offline. TreeWeaver is released under the MIT License &copy; 2026 12nucleus.
+      </div>
+    </div>
+  </div>
+</div>
 <div id="legend"><div id="legendHeader">Legend <span style="color:#888">(click to hide)</span></div><div id="legendItems"></div></div>
 <div id="hint">Press Play to relax the layout &middot; tune Repulsion/Attraction &middot; drag a node to pin it &middot; drag the background to pan &middot; scroll to zoom &middot; hover for details</div>
+<div id="credit"><b>TreeWeaver</b> &middot; Wadsworth Center &middot; NY State Department of Health &middot; New York State</div>
 <svg id="graph"></svg>
 <div id="tooltip"></div>
+<div id="helpTip" role="tooltip"></div>
 <script>
 const DATA = {"nodes": [], "edges": [], "collapse": 0.0, "mstAlgo": "prim", "layoutMode": "spring", "prefix": "treeweaver"};
 const NS = "http://www.w3.org/2000/svg";
@@ -97,11 +240,13 @@ const state = {
   repulsion: 10.0,
   attraction: 0.1,
   speed: 10,
-  bounded: false,
+  bounded: true,
   labelScale: 1.0,
-  nodeScale: 1.0,
+  nodeScale: 0.3,
   edgeFont: 11,
   edgeWidth: 1.2,
+  coordScale: 1,
+  rawScale: 1,
 };
 
 let nodes = [];
@@ -181,33 +326,27 @@ function computeNodeColors() {
 }
 
 // ---- MST algorithms ----
-// Tie-breaking is based on sample LABELS (not matrix indices), so the same
-// underlying samples resolve equal-weight ties identically no matter how the
-// matrix is ordered or subsampled. All three algorithms use the same rule:
-// among equal weights, prefer the edge whose endpoint labels are
-// lexicographically smallest.
-function labelCmp(a, b) { return a < b ? -1 : a > b ? 1 : 0; }
-// Canonical (order-independent) tie key for an edge between samples i and j.
-function edgeTieKey(i, j) {
-  const a = LABELS[i], b = LABELS[j];
-  return a < b ? a + "" + b : b + "" + a;
-}
+// Each algorithm uses its natural tie-breaking (matrix scan/index order),
+// so on tie-heavy SNP matrices the three trees can differ in shape while
+// always having the same total weight. Each is deterministic for a given
+// matrix order; reordering the matrix may change which equal-weight edges
+// are chosen (but never the total weight).
 
 function mstPrim() {
   const inTree = new Uint8Array(N);
   const best = new Float64Array(N).fill(Infinity);
   const parent = new Int32Array(N).fill(-1);
-  // Start from the sample with the smallest label (stable across subsampling).
-  let start = 0;
-  for (let i = 1; i < N; i++) if (LABELS[i] < LABELS[start]) start = i;
+  // Start from the first sample in matrix order. Ties are resolved by scan
+  // order (first minimum wins), so Prim's tree can differ from Kruskal's /
+  // Boruvka's when equal-weight edges exist -- by design, see README.
+  const start = 0;
   best[start] = 0;
   const out = [];
   for (let it = 0; it < N; it++) {
     let u = -1;
     for (let i = 0; i < N; i++) {
       if (inTree[i]) continue;
-      if (u === -1 || best[i] < best[u] ||
-          (best[i] === best[u] && labelCmp(LABELS[i], LABELS[u]) < 0)) u = i;
+      if (u === -1 || best[i] < best[u]) u = i;
     }
     if (u === -1) break;
     inTree[u] = 1;
@@ -215,8 +354,7 @@ function mstPrim() {
     for (let v = 0; v < N; v++) {
       if (inTree[v]) continue;
       const w = snp(u, v);
-      if (w < best[v] ||
-          (w === best[v] && parent[v] !== -1 && labelCmp(LABELS[u], LABELS[parent[v]]) < 0)) {
+      if (w < best[v]) {
         best[v] = w; parent[v] = u;
       }
     }
@@ -229,8 +367,9 @@ function mstKruskal() {
   for (let i = 0; i < N; i++) for (let j = i + 1; j < N; j++) all.push([snp(i, j), i, j]);
   // Sort by weight, then by endpoint labels, so ties break identically
   // regardless of matrix row order.
-  all.sort((a, b) => a[0] - b[0] ||
-    labelCmp(LABELS[a[1]], LABELS[b[1]]) || labelCmp(LABELS[a[2]], LABELS[b[2]]));
+  // Ties by matrix index order (i, then j): deterministic for a given
+  // matrix, but may choose different equal-weight edges than Prim/Boruvka.
+  all.sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]);
   const parent = new Int32Array(N);
   for (let i = 0; i < N; i++) parent[i] = i;
   function find(x) { while (parent[x] !== x) { parent[x] = parent[parent[x]]; x = parent[x]; } return x; }
@@ -257,9 +396,7 @@ function mstBoruvka() {
       for (let j = 0; j < N; j++) {
         if (i === j || find(j) === ri) continue;
         const w = snp(i, j);
-        if (w < cheapestW[ri] ||
-            (w === cheapestW[ri] &&
-             edgeTieKey(i, j) < edgeTieKey(cheapestFrom[ri], cheapestTo[ri]))) {
+        if (w < cheapestW[ri]) {
           cheapestW[ri] = w; cheapestFrom[ri] = i; cheapestTo[ri] = j;
         }
       }
@@ -348,15 +485,33 @@ function distinctColors(n) {
 }
 
 // ---- layout ----
-function layoutSpring(iterations, attractionMul) {
+// Per-mode spring rest length (graph units) for an edge of weight w.
+// Spring/Stiff share the mild log curve; SNP-weighted widens it. The live
+// simulation uses this same function, so Play cannot drift from the
+// initial layout (previously the two rest-length formulas were duplicated).
+function restLength(w, mode, ideal) {
+  if (mode === "snp" || mode === "stiff") return ideal * (1 + 2 * Math.log1p(w));
+  return ideal * (1 + 0.5 * Math.log1p(w));
+}
+// [attractionMul, repulsionMul] per mode, shared by initial layout and the
+// live step. Stiff = much stronger springs + weaker repulsion, so drawn
+// lengths actually follow the rest lengths (previously only attraction x3,
+// which normalize-to-fit largely hid).
+function modeForces(mode) {
+  if (mode === "stiff") return [6.0, 0.35];
+  if (mode === "snp") return [3.0, 1.0];
+  return [2.5, 0.7];
+}
+function layoutSpring(iterations, mode) {
   const n = nodes.length;
   if (n < 2) return;
   const ideal = 700 / Math.sqrt(n);
-  const repulsion = ideal * ideal * state.repulsion;
-  const attraction = state.attraction * (attractionMul || 1);
-  const rest = edges.map(e => ideal * (1 + 0.5 * Math.log1p(e.w)));
-  let temp = 70;
-  const cooling = 0.995;
+  const [attMul, repMul] = modeForces(mode);
+  const repulsion = ideal * ideal * state.repulsion * repMul;
+  const attraction = state.attraction * attMul;
+  const rest = edges.map(e => restLength(e.w, mode, ideal));
+  let temp = 40;
+  const cooling = Math.pow(0.01, 1 / Math.max(1, iterations));
   for (let it = 0; it < iterations; it++) {
     const dx = new Float64Array(n), dy = new Float64Array(n);
     for (let i = 0; i < n; i++) {
@@ -385,86 +540,45 @@ function layoutSpring(iterations, attractionMul) {
   }
 }
 
-function layoutSnp(iterations) {
+// ---- distance-based layouts (MDS + Kamada-Kawai polish) ----
+// Classical MDS on the FULL pairwise SNP distance matrix (minimum distance
+// between collapsed supernodes), then a Kamada-Kawai polish against those
+// same direct distances. Optimizing all-pairs distances -- not just tree
+// edges, and not tree-path distances -- is what makes drawn distances
+// reflect real SNP distances between every pair of nodes.
+function kkTargets(mode, dScale) {
   const n = nodes.length;
-  if (n < 2) return;
-  const ideal = 700 / Math.sqrt(n);
-  const repulsion = ideal * ideal * state.repulsion;
-  // Stronger springs + a wider rest-length range in this mode so that edge
-  // lengths visibly track SNP distance instead of being set by repulsion alone.
-  const attraction = state.attraction * 3.0;
-  const rest = edges.map(e => ideal * (1 + 2 * Math.log1p(e.w)));
-  const cd = [];
-  let sum = 0, cnt = 0;
-  for (let a = 0; a < n; a++) {
-    cd.push(new Float64Array(n));
-    for (let b = 0; b < n; b++) {
-      if (a === b) continue;
-      let best = Infinity;
-      for (const i of nodes[a].membersIdx) for (const j of nodes[b].membersIdx) { const w = snp(i, j); if (w < best) best = w; }
-      cd[a][b] = best;
-      if (best > 0) { sum += best; cnt++; }
-    }
-  }
-  const mean = cnt ? sum / cnt : 1;
-  let temp = 70;
-  const cooling = 0.995;
-  for (let it = 0; it < iterations; it++) {
-    const dx = new Float64Array(n), dy = new Float64Array(n);
-    for (let i = 0; i < n; i++) {
-      for (let j = i + 1; j < n; j++) {
-        const ddx = nodes[i].x - nodes[j].x, ddy = nodes[i].y - nodes[j].y;
-        const d = Math.hypot(ddx, ddy) || 1e-4;
-        const f = repulsion / (d * d) * (1 + cd[i][j] / mean);
-        const ux = ddx / d, uy = ddy / d;
-        dx[i] += f * ux; dy[i] += f * uy; dx[j] -= f * ux; dy[j] -= f * uy;
+  const Dc = [], K = [];
+  let maxD = 0;
+  for (let i = 0; i < n; i++) {
+    Dc.push(new Float64Array(n)); K.push(new Float64Array(n));
+    for (let j = 0; j < n; j++) {
+      let d = 0;
+      if (i !== j) {
+        const raw = snpDist(i, j);
+        d = mode === "raw" ? Math.max(raw, 1) : Math.max(Math.sqrt(raw), 0.25);
       }
+      Dc[i][j] = d;
+      if (d > maxD) maxD = d;
     }
-    edges.forEach((e, idx) => {
-      const a = nodes[e.s], b = nodes[e.t];
-      const ddx = a.x - b.x, ddy = a.y - b.y;
-      const d = Math.hypot(ddx, ddy) || 1e-4;
-      const f = attraction * (d - rest[idx]);
-      const ux = ddx / d, uy = ddy / d;
-      dx[a.id] -= f * ux; dy[a.id] -= f * uy; dx[b.id] += f * ux; dy[b.id] += f * uy;
-    });
-    for (let i = 0; i < n; i++) {
-      const m = Math.hypot(dx[i], dy[i]) || 1e-9;
-      const step = Math.min(m, temp);
-      nodes[i].x += dx[i] / m * step; nodes[i].y += dy[i] / m * step;
-    }
-    temp *= cooling;
   }
+  // dScale: multiplier converting target units to current coordinate units
+  // (1 for initial polish in MDS units; state.coordScale for live steps,
+  // so live targets stay at the fitted scale instead of drifting/bunching).
+  const scale = dScale === undefined ? 1 : dScale;
+  for (let i = 0; i < n; i++) {
+    for (let j = 0; j < n; j++) {
+      Dc[i][j] *= scale;
+      K[i][j] = Dc[i][j] > 0 ? 1 / (Dc[i][j] * Dc[i][j]) : 0;
+    }
+  }
+  return { Dc, K, maxD: maxD * scale };
 }
 
-function layoutStress(iterations) {
+function kkLayout(iterations, mode, dScale, damp) {
   const n = nodes.length;
   if (n < 2) return;
-  const adj = Array.from({ length: n }, () => []);
-  for (const e of edges) {
-    const lw = Math.log1p(e.w) + 0.5;
-    adj[e.s].push([e.t, lw]); adj[e.t].push([e.s, lw]);
-  }
-  const D = [];
-  for (let s = 0; s < n; s++) {
-    const dist = new Float64Array(n).fill(Infinity); dist[s] = 0;
-    const done = new Uint8Array(n);
-    for (let it = 0; it < n; it++) {
-      let u = -1, bv = Infinity;
-      for (let i = 0; i < n; i++) if (!done[i] && dist[i] < bv) { bv = dist[i]; u = i; }
-      if (u === -1) break;
-      done[u] = 1;
-      for (const [v, w] of adj[u]) if (dist[u] + w < dist[v]) dist[v] = dist[u] + w;
-    }
-    D.push(dist);
-  }
-  const K = [];
-  for (let i = 0; i < n; i++) {
-    K.push(new Float64Array(n));
-    for (let j = 0; j < n; j++) K[i][j] = (i !== j && D[i][j] > 0) ? 1 / (D[i][j] * D[i][j]) : 0;
-  }
-  const L = 1.0;
-  for (let i = 0; i < n; i++) { const a = 2 * Math.PI * i / n; nodes[i].x = Math.cos(a); nodes[i].y = Math.sin(a); }
+  const { Dc, K } = kkTargets(mode, dScale);
   for (let it = 0; it < iterations; it++) {
     let maxDelta = 0;
     for (let i = 0; i < n; i++) {
@@ -474,12 +588,14 @@ function layoutStress(iterations) {
         const ddx = nodes[i].x - nodes[j].x, ddy = nodes[i].y - nodes[j].y;
         const d = Math.hypot(ddx, ddy) || 1e-9;
         const kij = K[i][j];
-        numx += kij * (nodes[j].x + L * D[i][j] * ddx / d);
-        numy += kij * (nodes[j].y + L * D[i][j] * ddy / d);
+        numx += kij * (nodes[j].x + Dc[i][j] * ddx / d);
+        numy += kij * (nodes[j].y + Dc[i][j] * ddy / d);
         den += kij;
       }
       if (den > 0) {
-        const nx = numx / den, ny = numy / den;
+        const f = damp === undefined ? 1 : damp;
+        const nx = nodes[i].x + f * (numx / den - nodes[i].x);
+        const ny = nodes[i].y + f * (numy / den - nodes[i].y);
         maxDelta = Math.max(maxDelta, Math.hypot(nx - nodes[i].x, ny - nodes[i].y));
         nodes[i].x = nx; nodes[i].y = ny;
       }
@@ -488,22 +604,211 @@ function layoutStress(iterations) {
   }
 }
 
+// Gauss-Seidel Kamada-Kawai: move one vertex at a time to its exact local
+// stress minimum (Newton step on the 2x2 Hessian). Sequential updates
+// decrease stress monotonically and have no rotational drift mode -- unlike
+// simultaneous (Jacobi) updates, whose fixed-point iteration can slowly
+// orbit the whole drawing in a circle forever (observed in SNP-weighted
+// live mode). Used for live steps; the initial polish uses kkLayout above.
+function kkLayoutGS(mode, iterations, dScale, damp, anchorIdx) {
+  const n = nodes.length;
+  if (n < 2) return;
+  const { Dc, K, maxD } = kkTargets(mode, dScale);
+  for (let sweep = 0; sweep < iterations; sweep++) {
+    let maxDelta = 0;
+    for (let i = 0; i < n; i++) {
+      if (i === anchorIdx || nodes[i].pinned) continue; // anchor + user-dragged nodes never move
+      let gx = 0, gy = 0, hxx = 0, hyy = 0, hxy = 0;
+      for (let j = 0; j < n; j++) {
+        if (i === j || K[i][j] === 0) continue;
+        const dx = nodes[i].x - nodes[j].x, dy = nodes[i].y - nodes[j].y;
+        const dist = Math.hypot(dx, dy) || 1e-9;
+        const kij = K[i][j], dij = Dc[i][j];
+        const c = kij * (1 - dij / dist);
+        gx += c * dx; gy += c * dy;
+        const e = kij * dij / (dist * dist * dist);
+        hxx += kij - e * dy * dy;
+        hyy += kij - e * dx * dx;
+        hxy += e * dx * dy;
+      }
+      const det = hxx * hyy - hxy * hxy;
+      if (Math.abs(det) < 1e-12) continue;
+      const stepX = (hyy * gx - hxy * gy) / det;
+      const stepY = (hxx * gy - hxy * gx) / det;
+      const stepLen = Math.hypot(stepX, stepY);
+      const cap = maxD * 0.05;
+      const f = (stepLen > cap && stepLen > 0 ? cap / stepLen : 1) * (damp === undefined ? 1 : damp);
+      nodes[i].x -= stepX * f;
+      nodes[i].y -= stepY * f;
+      if (stepLen * f > maxDelta) maxDelta = stepLen * f;
+    }
+    if (maxDelta < 1e-4) break;
+  }
+}
+
+// Deterministic layout anchor: the highest-degree node in the tree
+// (tie: smallest label). Pinning it during live relaxation lets the rest
+// of the tree unfold/expand relative to a fixed point instead of the
+// whole drawing drifting or slowly rotating. (A random anchor would make
+// the behaviour irreproducible, so the choice is deterministic.)
+function layoutAnchor() {
+  const deg = new Array(nodes.length).fill(0);
+  edges.forEach(e => { deg[e.s]++; deg[e.t]++; });
+  let best = 0;
+  for (let i = 1; i < nodes.length; i++) {
+    if (deg[i] > deg[best] || (deg[i] === deg[best] && nodes[i].label < nodes[best].label)) best = i;
+  }
+  return best;
+}
+
+// Classical (Torgerson) MDS: double-centre the squared-distance matrix and
+// take the top two eigenpairs (power iteration with deflation). Coordinates
+// come out in the units of the transformed distances: SNP units for "raw",
+// log units for "log".
+function mdsLayout(mode) {
+  const n = nodes.length;
+  if (n < 2) return;
+  const tf = d => mode === "raw" ? d : Math.sqrt(d);
+  const D2 = [], rowMean = new Float64Array(n);
+  let grand = 0;
+  for (let i = 0; i < n; i++) {
+    D2.push(new Float64Array(n));
+    let sum = 0;
+    for (let j = 0; j < n; j++) {
+      const d = i === j ? 0 : tf(snpDist(i, j));
+      D2[i][j] = d * d; sum += d * d;
+    }
+    rowMean[i] = sum / n; grand += sum;
+  }
+  grand /= (n * n);
+  const B = [];
+  for (let i = 0; i < n; i++) {
+    B.push(new Float64Array(n));
+    for (let j = 0; j < n; j++) B[i][j] = -0.5 * (D2[i][j] - rowMean[i] - rowMean[j] + grand);
+  }
+  function topEigen(mat, orth) {
+    let seed = 12345;
+    const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648 - 0.5; };
+    let v = new Float64Array(n);
+    for (let i = 0; i < n; i++) v[i] = rnd();
+    const normalize = (vec) => {
+      for (const o of orth) { let dot = 0; for (let i = 0; i < n; i++) dot += vec[i] * o[i]; for (let i = 0; i < n; i++) vec[i] -= dot * o[i]; }
+      let norm = 0; for (let i = 0; i < n; i++) norm += vec[i] * vec[i];
+      norm = Math.sqrt(norm) || 1;
+      for (let i = 0; i < n; i++) vec[i] /= norm;
+    };
+    normalize(v);
+    for (let it = 0; it < 300; it++) {
+      const w = new Float64Array(n);
+      for (let i = 0; i < n; i++) { let s = 0; for (let j = 0; j < n; j++) s += mat[i][j] * v[j]; w[i] = s; }
+      normalize(w);
+      let delta = 0;
+      for (let i = 0; i < n; i++) delta = Math.max(delta, Math.abs(w[i] - v[i]), Math.abs(w[i] + v[i]));
+      v = w;
+      if (delta < 1e-10) break;
+    }
+    let lambda = 0;
+    for (let i = 0; i < n; i++) { let s = 0; for (let j = 0; j < n; j++) s += mat[i][j] * v[j]; lambda += v[i] * s; }
+    return { v, lambda };
+  }
+  const e1 = topEigen(B, []);
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) B[i][j] -= e1.lambda * e1.v[i] * e1.v[j];
+  const e2 = topEigen(B, [e1.v]);
+  const s1 = Math.sqrt(Math.max(e1.lambda, 0)), s2 = Math.sqrt(Math.max(e2.lambda, 0));
+  nodes.forEach((nd, i) => { nd.x = s1 * e1.v[i]; nd.y = s2 * e2.v[i]; });
+}
+
+// SNP-weighted layout: MDS on sqrt-transformed distances, polished against
+// every pairwise sqrt-distance. Drawn distances track sqrt(SNP distance)
+// for all pairs, so clusters/chains/outliers sit in their true relative
+// positions with long distances moderately compressed (sqrt, not log --
+// log distances are not Euclidean-embeddable and distort badly).
+function layoutSnp(iterations) {
+  if (nodes.length < 2) return;
+  mdsLayout("sqrt");
+  kkLayout(iterations, "sqrt");
+}
+
+// Unscaled (raw) layout: 1 SNP = 1 graph unit, no log/sqrt compression.
+// Positions come from classical MDS on the full SNP distance matrix (in
+// SNP units), polished against the direct SNP distances.
+function layoutRaw(iterations, reset) {
+  if (nodes.length < 2) return;
+  if (reset) mdsLayout("raw");
+  kkLayout(iterations, "raw");
+}
+
+// BFS tree embedding: place each child at its rest length from its parent
+// (golden-angle spread). A far better starting point than random positions,
+// which often tangled into poor local minima that Play then had to undo.
+function seedTreeLayout(mode) {
+  const n = nodes.length;
+  if (n < 2) return;
+  const ideal = 700 / Math.sqrt(n);
+  const adj = Array.from({ length: n }, () => []);
+  for (const e of edges) { adj[e.s].push([e.t, e.w]); adj[e.t].push([e.s, e.w]); }
+  nodes.forEach(nd => { nd.x = 0; nd.y = 0; });
+  const seen = new Uint8Array(n);
+  const ang = new Float64Array(n);
+  const queue = [0]; seen[0] = 1;
+  while (queue.length) {
+    const u = queue.shift();
+    let child = 0;
+    for (const [v, w] of adj[u]) {
+      if (seen[v]) continue;
+      seen[v] = 1; child++;
+      const a = ang[u] + child * 2.399963;
+      const d = restLength(w, mode, ideal);
+      nodes[v].x = nodes[u].x + d * Math.cos(a);
+      nodes[v].y = nodes[u].y + d * Math.sin(a);
+      ang[v] = a;
+      queue.push(v);
+    }
+  }
+  for (let i = 0; i < n; i++) {
+    if (!seen[i]) { const a = 2 * Math.PI * i / n; nodes[i].x = ideal * Math.cos(a); nodes[i].y = ideal * Math.sin(a); }
+  }
+}
+
 function layoutInitial() {
+  state.coordScale = 1;
   nodes.forEach(n => { n.x = Math.random() * 1000; n.y = Math.random() * 1000; });
-  if (state.layoutMode === "stress") layoutStress(300);
-  else if (state.layoutMode === "snp") layoutSnp(600);
-  else if (state.layoutMode === "stiff") layoutSpring(600, 3.0);
-  else layoutSpring(600, 1.0);
+  const springIters = nodes.length <= 80 ? 2500 : nodes.length <= 200 ? 1200 : 600;
+  if (state.layoutMode === "raw") layoutRaw(150, true);
+  else if (state.layoutMode === "snp") layoutSnp(300);
+  else if (state.layoutMode === "stiff") { seedTreeLayout("stiff"); layoutSpring(springIters, "stiff"); }
+  else { seedTreeLayout("spring"); layoutSpring(springIters, "spring"); }
 }
 
 function normalize() {
   const xs = nodes.map(n => n.x), ys = nodes.map(n => n.y);
   const minX = Math.min(...xs), maxX = Math.max(...xs);
   const minY = Math.min(...ys), maxY = Math.max(...ys);
-  const span = Math.max(maxX - minX, maxY - minY) || 1;
-  const pad = 60;
-  const s = (W - 2 * pad) / span;
-  nodes.forEach(n => { n.x = pad + (n.x - minX) * s; n.y = pad + (n.y - minY) * s; });
+  if (state.layoutMode === "raw") {
+    state.coordScale = 1;
+    // Unscaled: translate only (centre), never scale -- 1 graph unit stays
+    // exactly 1 SNP. Centred slightly below mid-height to clear the toolbar.
+    const cx = (minX + maxX) / 2, cy = (minY + maxY) / 2;
+    nodes.forEach(n => { n.x += W / 2 - cx; n.y += H / 2 + 60 - cy; });
+    return;
+  }
+  const spanX = (maxX - minX) || 1, spanY = (maxY - minY) || 1;
+  const padX = 90, padTop = 260, padBottom = 110; // headroom for live expansion
+  const availW = W - 2 * padX, availH = H - padTop - padBottom;
+  const s = Math.min(availW / spanX, availH / spanY);
+  state.coordScale = s;
+  const offX = padX + (availW - spanX * s) / 2;
+  const offY = padTop + (availH - spanY * s) / 2;
+  nodes.forEach(n => { n.x = offX + (n.x - minX) * s; n.y = offY + (n.y - minY) * s; });
+  if (state.layoutMode === "snp") {
+    // Radii in sqrt-distance units (like positions): the default viewBox
+    // radii (~70 units) swamp the close centres of tight clusters and make
+    // the tree look bunched up even though centres are correctly placed.
+    nodes.forEach(n => {
+      n.rBase = (0.6 + Math.sqrt(n.count)) * 0.31 * s;
+      n.r = n.rBase * state.nodeScale;
+    });
+  }
 }
 
 // ---- build graph ----
@@ -520,7 +825,9 @@ function buildGraph() {
     const names = mem.map(i => LABELS[i]).sort();
     const label = count === 1 ? names[0] : names[0] + " (+" + (count - 1) + ")";
     const membersStr = names.slice(0, 8).join(", ") + (count > 8 ? " ..." : "");
-    const rBase = rScale * (0.6 + Math.sqrt(count));
+    const rBase = state.layoutMode === "raw"
+      ? (0.6 + Math.sqrt(count)) * 2
+      : rScale * (0.6 + Math.sqrt(count));
     return {
       id: c, count, label, members: membersStr, membersIdx: mem,
       color: colors[c], rBase,
@@ -562,7 +869,7 @@ function render() {
     line.setAttribute("stroke-width", state.edgeWidth);
     edgeLayer.appendChild(line);
     const label = document.createElementNS(NS, "text");
-    label.setAttribute("font-size", state.edgeFont);
+    label.setAttribute("font-size", state.edgeFont * (state.layoutMode === "raw" ? state.rawScale : 1));
     label.setAttribute("fill", "#333333");
     label.setAttribute("text-anchor", "middle");
     label.setAttribute("dominant-baseline", "middle");
@@ -597,7 +904,7 @@ function render() {
     const t = document.createElementNS(NS, "text");
     t.setAttribute("text-anchor", "middle");
     t.setAttribute("dominant-baseline", "middle");
-    t.setAttribute("font-size", Math.max(8, Math.min(15, n.r * 0.55)) * state.labelScale);
+    t.setAttribute("font-size", Math.max(8, Math.min(15, n.r * 0.55)) * state.labelScale * (state.layoutMode === "raw" ? state.rawScale : 1));
     t.setAttribute("pointer-events", "none");
     t.textContent = n.label;
     nodeLayer.appendChild(t);
@@ -653,10 +960,10 @@ function redraw() {
 function applyStyle() {
   edgeObjs.forEach(o => {
     o.line.setAttribute("stroke-width", state.edgeWidth);
-    o.label.setAttribute("font-size", state.edgeFont);
+    o.label.setAttribute("font-size", state.edgeFont * (state.layoutMode === "raw" ? state.rawScale : 1));
   });
   nodeObjs.forEach(o => {
-    o.t.setAttribute("font-size", Math.max(8, Math.min(15, o.n.r * 0.55)) * state.labelScale);
+    o.t.setAttribute("font-size", Math.max(8, Math.min(15, o.n.r * 0.55)) * state.labelScale * (state.layoutMode === "raw" ? state.rawScale : 1));
   });
 }
 
@@ -773,14 +1080,27 @@ function computeSnpMean() {
   snpMean = cnt ? sum / cnt : 1;
 }
 
+// Live step for MDS modes (SNP-weighted / Unscaled): Gauss-Seidel pull
+// toward the target distances. The Attraction slider sets the pull
+// strength; the Repulsion slider scales the target distances themselves
+// (factor 1 at the default 10, so the default view is true-scale --
+// dragging Repulsion up expands the tree, down contracts it). The anchor
+// node never moves, so expansion is relative to it.
+function mdsLiveStep(mode, baseScale) {
+  const damp = Math.min(1, Math.max(0.02, 0.35 * Math.sqrt(state.attraction / 0.1)));
+  const scaleMul = Math.pow(state.repulsion / 10, 0.35);
+  kkLayoutGS(mode, 1, baseScale * scaleMul, damp, layoutAnchor());
+}
+
 function layoutStep(temp) {
-  if (state.layoutMode === "stress") { layoutStress(1); return; }
+  if (state.layoutMode === "snp") { mdsLiveStep("sqrt", state.coordScale || 1); return; }
+  if (state.layoutMode === "raw") { mdsLiveStep("raw", 1); return; }
   const n = nodes.length;
   if (n < 2) return;
-  const ideal = 700 / Math.sqrt(n);
-  const repulsion = ideal * ideal * state.repulsion;
-  const useSnp = state.layoutMode === "snp";
-  const attraction = state.attraction * ((state.layoutMode === "stiff" || useSnp) ? 3.0 : 1.0);
+  const ideal = 700 / Math.sqrt(n) * (state.coordScale || 1);
+  const [attMul, repMul] = modeForces(state.layoutMode);
+  const repulsion = ideal * ideal * state.repulsion * repMul;
+  const attraction = state.attraction * attMul;
   const dx = new Float64Array(n);
   const dy = new Float64Array(n);
   for (let i = 0; i < n; i++) {
@@ -793,8 +1113,7 @@ function layoutStep(temp) {
         ddy = Math.random() - 0.5;
         d = Math.hypot(ddx, ddy) || 1e-4;
       }
-      let f = repulsion / (d * d);
-      if (useSnp) f *= (1 + snpDist(i, j) / snpMean);
+      const f = repulsion / (d * d);
       const ux = ddx / d, uy = ddy / d;
       dx[i] += f * ux; dy[i] += f * uy;
       dx[j] -= f * ux; dy[j] -= f * uy;
@@ -804,20 +1123,22 @@ function layoutStep(temp) {
     const a = nodes[e.s], b = nodes[e.t];
     const ddx = a.x - b.x, ddy = a.y - b.y;
     const d = Math.sqrt(ddx * ddx + ddy * ddy) || 1e-4;
-    const rest = ideal * (1 + (useSnp ? 2 : 0.5) * Math.log1p(e.w));
+    const rest = restLength(e.w, state.layoutMode, ideal);
     const f = attraction * (d - rest);
     const ux = ddx / d, uy = ddy / d;
     dx[a.id] -= f * ux; dy[a.id] -= f * uy;
     dx[b.id] += f * ux; dy[b.id] += f * uy;
   }
   if (state.bounded) {
-    const margin = 40;
+    // Keep the live graph inside the visible area (top margin clears the
+    // brand bar + toolbar); a safety net against slow expansion drift.
+    const mL = 40, mR = 40, mT = 230, mB = 40;
     for (let i = 0; i < n; i++) {
       const nd = nodes[i];
-      if (nd.x < margin) dx[i] += (margin - nd.x);
-      if (nd.x > W - margin) dx[i] -= (nd.x - (W - margin));
-      if (nd.y < margin) dy[i] += (margin - nd.y);
-      if (nd.y > H - margin) dy[i] -= (nd.y - (H - margin));
+      if (nd.x < mL) dx[i] += (mL - nd.x);
+      if (nd.x > W - mR) dx[i] -= (nd.x - (W - mR));
+      if (nd.y < mT) dy[i] += (mT - nd.y);
+      if (nd.y > H - mB) dy[i] -= (nd.y - (H - mB));
     }
   }
   for (let i = 0; i < n; i++) {
@@ -832,7 +1153,7 @@ function layoutStep(temp) {
 
 function loop() {
   if (!playing) return;
-  for (let s = 0; s < state.speed; s++) layoutStep(5);
+  for (let s = 0; s < state.speed; s++) layoutStep(10);
   redraw();
   requestAnimationFrame(loop);
 }
@@ -1201,6 +1522,36 @@ function exportHTML() {
   const fontControls =
     '<label>Label size <input type="range" id="labelSize" min="0.3" max="3" step="0.1" value="1"></label>' +
     '<label>Edge font <input type="range" id="edgeFont" min="4" max="24" step="1" value="' + state.edgeFont + '"></label>';
+  const brandbarHtml =
+    '<header id="brandbar"><div class="pre"><div class="ny">New York <span>State</span></div>' +
+    '<nav><a href="https://www.ny.gov/services" target="_blank" rel="noopener">Services</a>' +
+    '<a href="https://www.governor.ny.gov/news" target="_blank" rel="noopener">News</a>' +
+    '<a href="https://www.ny.gov/agencies" target="_blank" rel="noopener">Government</a></nav></div>' +
+    '<div class="main"><div class="lockup"><div><div class="eyebrow">New York State Department of Health</div>' +
+    '<div class="name">Wadsworth Center</div><div class="tag">Science in Pursuit of Health</div></div>' +
+    '<div class="divider"></div><div><div class="appname">TreeWeaver</div>' +
+    '<div class="appsub">Minimum spanning trees from SNP distances</div></div></div>' +
+    '<button id="aboutBtn" type="button">About</button></div></header>';
+  const aboutHtml =
+    '<div id="aboutOverlay" role="dialog" aria-modal="true"><div class="about-panel">' +
+    '<div class="about-head"><div><h2>About TreeWeaver</h2>' +
+    '<div class="sub">Wadsworth Center &middot; New York State Department of Health &middot; New York State</div></div>' +
+    '<button id="aboutClose" type="button" aria-label="Close About">&times;</button></div>' +
+    '<div class="about-body"><div class="ack"><b>Acknowledgement.</b> TreeWeaver is provided by the ' +
+    '<b>Wadsworth Center</b>, <b>New York State Department of Health</b>, on behalf of <b>New York State</b>. ' +
+    'The Wadsworth Center motto is &ldquo;Science in Pursuit of Health.&rdquo;</div>' +
+    '<h3>What it does</h3><p>TreeWeaver turns a pairwise distance matrix (for example, SNP distances between ' +
+    'genomes) into an interactive minimum spanning tree. Pan and zoom, hover a node for details, ' +
+    'and re-colour nodes by metadata.</p>' +
+    '<h3>Privacy</h3><p>This exported file is standalone and runs locally in your browser &mdash; ' +
+    'no data leaves your machine.</p>' +
+    '<h3>Official sites</h3><ul>' +
+    '<li><a href="https://www.wadsworth.org/" target="_blank" rel="noopener">Wadsworth Center</a></li>' +
+    '<li><a href="https://www.health.ny.gov/" target="_blank" rel="noopener">New York State Department of Health</a></li>' +
+    '<li><a href="https://www.ny.gov/" target="_blank" rel="noopener">New York State</a></li></ul>' +
+    '<div class="about-foot">Branding follows official New York State / NYSDOH colours ' +
+    '(ny.gov #154973 / #0E324F; Wadsworth Center / DOH header #43285D with #D5820D and #F6A704 accents). ' +
+    'MIT License &copy; 2026 12nucleus.</div></div></div></div>';
   const toolbarHtml =
     '<div id="toolbar">' +
     (hasMeta
@@ -1307,27 +1658,47 @@ function exportHTML() {
     "document.getElementById('mixedColor').oninput=applyColors;\n" +
     "var lg=document.getElementById('legend'),lb=document.getElementById('legendToggle');\n" +
     "lb.onclick=function(){lg.style.display=lg.style.display==='none'?'block':'none';};\n" +
-    "applyColors();}\n";
+    "applyColors();}\n" +
+    "var ab=document.getElementById('aboutBtn'),ao=document.getElementById('aboutOverlay'),ac=document.getElementById('aboutClose');\n" +
+    "if(ab&&ao){ab.onclick=function(){ao.classList.add('open');};ao.onclick=function(e){if(e.target===ao)ao.classList.remove('open');};if(ac)ac.onclick=function(){ao.classList.remove('open');};window.addEventListener('keydown',function(e){if(e.key==='Escape')ao.classList.remove('open');});}\n";
   const htmlDoc =
     "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n" +
     "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n" +
     "<title>" + escTitle + "</title>\n<style>\n" +
     "html,body{margin:0;height:100%;font-family:-apple-system,Segoe UI,Roboto,sans-serif;}\n" +
-    "#toolbar{position:fixed;top:10px;left:10px;z-index:10;display:flex;gap:8px;align-items:center;flex-wrap:wrap;}\n" +
+    "#toolbar{position:fixed;top:92px;left:10px;z-index:10;display:flex;gap:8px;align-items:center;flex-wrap:wrap;}\n" +
     "#toolbar label{font-size:12px;color:#333;display:flex;align-items:center;gap:4px;" +
     "background:rgba(255,255,255,0.92);padding:3px 8px;border-radius:5px;border:1px solid #ddd;}\n" +
     "#toolbar select{font-size:12px;padding:3px 4px;border:1px solid #ccc;border-radius:4px;background:#fff;color:#333;}\n" +
     "#toolbar button{font-size:13px;padding:5px 10px;border:1px solid #bbb;border-radius:5px;background:#f7f7f7;cursor:pointer;}\n" +
     "#toolbar input[type=color]{width:26px;height:20px;padding:0;border:1px solid #bbb;border-radius:4px;background:#fff;cursor:pointer;}\n" +
-    "#legend{position:fixed;top:52px;right:10px;z-index:10;background:rgba(255,255,255,0.95);" +
+    "#legend{position:fixed;top:140px;right:10px;z-index:10;background:rgba(255,255,255,0.95);" +
     "border:1px solid #bbb;border-radius:6px;padding:6px 10px;font-size:12px;max-width:280px;" +
     "max-height:80vh;overflow-y:auto;box-shadow:0 2px 6px rgba(0,0,0,0.15);}\n" +
     "#legend #legendItems div{display:flex;align-items:center;gap:6px;padding:1px 0;}\n" +
     "#legend .swatch{width:12px;height:12px;border-radius:50%;border:1px solid #555;flex:none;display:inline-block;}\n" +
     "#legend .count{color:#888;font-size:11px;}\n" +
     "#hint{position:fixed;bottom:10px;left:10px;font-size:12px;color:#666;}\n" +
+    "#brandbar{position:fixed;top:0;left:0;right:0;z-index:30;color:#fff;font-family:-apple-system,Segoe UI,Roboto,sans-serif;}\n" +
+    "#brandbar .pre{display:flex;justify-content:space-between;align-items:center;background:#fff;color:#0E324F;height:28px;padding:0 14px;font-size:12px;border-bottom:1px solid #d7e1e8;}\n" +
+    "#brandbar .pre .ny{font-weight:800;}#brandbar .pre .ny span{color:#D5820D;}\n" +
+    "#brandbar .pre nav a{color:#154973;text-decoration:none;margin-left:14px;}\n" +
+    "#brandbar .main{display:flex;justify-content:space-between;align-items:center;gap:12px;background:linear-gradient(90deg,#43285D,#523178);border-bottom:3px solid #F6A704;padding:8px 14px;min-height:52px;box-sizing:border-box;}\n" +
+    "#brandbar .lockup{display:flex;align-items:center;gap:10px;}#brandbar .eyebrow{font-size:10px;letter-spacing:.14em;text-transform:uppercase;opacity:.85;}\n" +
+    "#brandbar .name{font-size:18px;font-weight:800;}#brandbar .tag{font-size:11px;font-style:italic;opacity:.85;}\n" +
+    "#brandbar .divider{width:1px;align-self:stretch;background:rgba(255,255,255,.35);}\n" +
+    "#brandbar .appname{font-size:17px;font-weight:800;}#brandbar .appsub{font-size:11px;opacity:.85;}\n" +
+    "#aboutBtn{font-size:13px;font-weight:700;padding:6px 16px;border-radius:999px;border:1.5px solid #F6A704;background:transparent;color:#fff;cursor:pointer;}\n" +
+    "#aboutOverlay{position:fixed;inset:0;z-index:50;display:none;align-items:center;justify-content:center;background:rgba(14,50,79,.55);padding:16px;}\n" +
+    "#aboutOverlay.open{display:flex;}.about-panel{background:#fff;color:#222;width:min(680px,100%);max-height:88vh;overflow-y:auto;border-radius:10px;border-top:6px solid #43285D;}\n" +
+    ".about-head{display:flex;justify-content:space-between;gap:12px;background:#43285D;color:#fff;padding:16px 20px;border-bottom:3px solid #F6A704;}\n" +
+    ".about-head h2{margin:0;font-size:22px;}.about-head .sub{font-size:12px;opacity:.9;}\n" +
+    "#aboutClose{font-size:20px;width:32px;height:32px;border-radius:50%;border:1.5px solid #F6A704;background:transparent;color:#fff;cursor:pointer;}\n" +
+    ".about-body{padding:16px 20px 20px;font-size:14px;line-height:1.55;}.about-body h3{color:#43285D;margin:18px 0 6px;font-size:15px;}\n" +
+    ".about-body a{color:#0077C8;}.ack{background:#f1f4f7;border-left:4px solid #F6A704;padding:10px 14px;}\n" +
+    ".about-foot{font-size:12px;color:#555;border-top:1px solid #d7e1e8;padding-top:10px;margin-top:16px;}\n" +
     "</style>\n</head>\n<body>\n" +
-    toolbarHtml + "\n" + legendHtml + "\n" +
+    brandbarHtml + "\n" + aboutHtml + "\n" + toolbarHtml + "\n" + legendHtml + "\n" +
     clone.outerHTML + "\n" +
     '<div id="hint">' + escTitle + " &middot; scroll to zoom &middot; drag to pan &middot; hover a node for details</div>\n" +
     "<scr" + "ipt>" + pageScript + "</scr" + "ipt>\n</body>\n</html>\n";
@@ -1344,7 +1715,7 @@ document.getElementById("export").onclick = () => {
 
 document.getElementById("zin").onclick = () => { k = Math.min(25, k * 1.2); applyTransform(); };
 document.getElementById("zout").onclick = () => { k = Math.max(0.01, k / 1.2); applyTransform(); };
-document.getElementById("fit").onclick = () => {
+function fitView() {
   const xs = nodes.map(n => n.x);
   const ys = nodes.map(n => n.y);
   const minX = Math.min(...xs), maxX = Math.max(...xs);
@@ -1356,7 +1727,23 @@ document.getElementById("fit").onclick = () => {
   tx = pad - minX * k + ((W - 2 * pad) - w * k) / 2;
   ty = pad - minY * k + ((H - 2 * pad) - h * k) / 2;
   applyTransform();
-};
+}
+document.getElementById("fit").onclick = fitView;
+
+// Frame the Unscaled (raw) graph: uniform zoom-to-fit only (edge-length
+// ratios stay exactly 1 SNP = 1 unit), with label/edge fonts compensated
+// by the inverse zoom so they keep a readable on-screen size.
+function applyRawFit() {
+  if (!nodes.length) return;
+  const xs = nodes.map(n => n.x), ys = nodes.map(n => n.y);
+  const spanX = (Math.max(...xs) - Math.min(...xs)) || 1;
+  const spanY = (Math.max(...ys) - Math.min(...ys)) || 1;
+  const pad = 60;
+  const fitK = Math.min((W - 2 * pad) / spanX, (H - 2 * pad) / spanY);
+  state.rawScale = Math.max(0.05, Math.min(20, 1 / fitK));
+  fitView();
+  render();
+}
 
 const repulsionInput = document.getElementById("repulsion");
 repulsionInput.oninput = () => {
@@ -1416,14 +1803,13 @@ layoutSelect.value = state.layoutMode;
 layoutSelect.onchange = () => { state.layoutMode = layoutSelect.value; rebuild(); };
 
 function rebuild() {
-  playing = false;
-  playButton.textContent = "▶ Play";
-  playButton.classList.remove("active");
   buildGraph();
   computeSnpMean();
   buildLegend();
   k = 1; tx = 0; ty = 0;
   applyTransform();
+  if (state.layoutMode === "raw") applyRawFit();
+  startPlay();
 }
 
 // ---- legend ----
@@ -1556,10 +1942,72 @@ document.getElementById("matrixFile").onchange = ev => {
   reader.readAsText(file);
 };
 
+// ---- hover help for MST / Layout controls ----
+const HELP = {
+  mstAlgo: {
+    prim: ["Prim's algorithm", "Grows a single tree outward from the first sample, always adding the cheapest edge from the tree to a sample outside it (ties by matrix scan order). Best for dense distance matrices like SNP matrices. O(n\u00b2). On tie-heavy data its tree shape can differ from Kruskal/Boruvka (same total weight)."],
+    kruskal: ["Kruskal's algorithm", "Sorts every pairwise edge by weight (ties by matrix index order) and adds each edge that joins two different components, skipping any that would form a cycle (union-find). O(n\u00b2 log n). On tie-heavy data its tree shape can differ from Prim/Boruvka (same total weight)."],
+    boruvka: ["Bor\u016fvka's algorithm", "Every component repeatedly picks its cheapest outgoing edge (first-cheapest in scan order) and all of those edges are added at once, merging components until one tree remains. O(n\u00b2 log n); naturally parallel. On tie-heavy data its tree shape can differ from Prim/Kruskal (same total weight)."],
+  },
+  layoutMode: {
+    spring: ["Spring layout", "Uniform repulsion between all nodes plus springs along the tree edges. Rest length grows mildly (log) with SNP distance, giving a balanced, readable default drawing."],
+    snp: ["SNP-weighted (MDS)", "Classical MDS on sqrt-transformed SNP distances, polished against every pairwise distance: drawn distances track sqrt(SNP distance) for all pairs, not just tree edges. The sqrt compresses long distances moderately, so tight clusters stay readable while relative positions remain faithful. Live relaxation is anchored on the highest-degree node; Repulsion scales the expansion and Attraction the pull toward target distances."],
+    stiff: ["Stiff springs", "Wide rest-length range (like SNP-weighted repulsion) with much stronger springs and weaker repulsion, so drawn edge lengths follow SNP distance closely and long bridges stay long."],
+    raw: ["Unscaled (raw) layout", "True scale: 1 SNP = 1 graph unit, with no log/sqrt compression. Positions come from classical MDS on the full SNP distance matrix, so drawn distances between all pairs (not just tree edges) approximate real SNP distances. The view is zoom-fitted (uniform zoom only, so ratios stay 1:1) with label sizes compensated. 0-SNP pairs are drawn at a 1-unit minimum; reduce Node size if circles overlap in tight clusters."],
+  },
+};
+const helpTip = document.getElementById("helpTip");
+function moveHelp(ev) {
+  if (helpTip.style.display !== "block") return;
+  const pad = 14;
+  let x = ev.clientX + pad, y = ev.clientY + pad;
+  const r = helpTip.getBoundingClientRect();
+  if (x + r.width > window.innerWidth - 8) x = ev.clientX - r.width - pad;
+  if (y + r.height > window.innerHeight - 8) y = ev.clientY - r.height - pad;
+  helpTip.style.left = Math.max(8, x) + "px";
+  helpTip.style.top = Math.max(8, y) + "px";
+}
+function showHelp(kind, ev) {
+  const sel = document.getElementById(kind);
+  const h = HELP[kind][sel.value];
+  if (!h) return;
+  helpTip.innerHTML = "<b>" + h[0] + "</b><br>" + h[1];
+  helpTip.style.display = "block";
+  moveHelp(ev);
+}
+function hideHelp() { helpTip.style.display = "none"; }
+for (const [kind, labelId] of [["mstAlgo", "mstLabel"], ["layoutMode", "layoutLabel"]]) {
+  const lab = document.getElementById(labelId);
+  const sel = document.getElementById(kind);
+  lab.addEventListener("mouseenter", ev => showHelp(kind, ev));
+  lab.addEventListener("mousemove", moveHelp);
+  lab.addEventListener("mouseleave", hideHelp);
+  lab.addEventListener("focus", () => {
+    const r = lab.getBoundingClientRect();
+    showHelp(kind, { clientX: r.left, clientY: r.bottom });
+  });
+  lab.addEventListener("blur", hideHelp);
+  sel.addEventListener("change", ev => { if (helpTip.style.display === "block") showHelp(kind, ev); });
+}
+
+// ---- about dialog ----
+const aboutOverlay = document.getElementById("aboutOverlay");
+const aboutBtn = document.getElementById("aboutBtn");
+const aboutClose = document.getElementById("aboutClose");
+function openAbout() { aboutOverlay.classList.add("open"); aboutClose.focus(); }
+function closeAbout() { aboutOverlay.classList.remove("open"); aboutBtn.focus(); }
+aboutBtn.onclick = openAbout;
+aboutClose.onclick = closeAbout;
+aboutOverlay.addEventListener("click", ev => { if (ev.target === aboutOverlay) closeAbout(); });
+window.addEventListener("keydown", ev => {
+  if (ev.key === "Escape" && aboutOverlay.classList.contains("open")) closeAbout();
+});
+
 // ---- go ----
 if (N > 0) {
   buildGraph();
   computeSnpMean();
+  if (state.layoutMode === "raw") applyRawFit();
   startPlay();
 } else {
   document.getElementById("hint").textContent =

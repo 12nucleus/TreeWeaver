@@ -13,6 +13,20 @@ publication-ready figure — all locally, with no server and no data leaving you
 
 ---
 
+## Branding & acknowledgement
+
+TreeWeaver is provided by the **Wadsworth Center**, **New York State Department of
+Health**, on behalf of **New York State** — *"Science in Pursuit of Health."* The app
+header mirrors official NY State / NYSDOH signage on
+[wadsworth.org](https://www.wadsworth.org/) and [ny.gov](https://www.ny.gov/): a white
+New York State pre-header over the DOH/Wadsworth bar, using the official colours
+(ny.gov `#154973` / `#0E324F`; DOH header `#43285D` with `#D5820D` and `#F6A704`
+accents). The wordmark is recreated as text/inline SVG so the single file keeps
+working fully offline. Click **About** (top right) for the acknowledgement, usage
+notes, privacy statement, and links to the official sites.
+
+---
+
 ## Features
 
 - **Upload any distance matrix** (TSV) and build the MST on the fly.
@@ -20,12 +34,18 @@ publication-ready figure — all locally, with no server and no data leaving you
 - **Cluster collapsing** — merge samples within a SNP threshold (0, 1, 2, …) into
   single nodes sized by the number of samples they contain.
 - **Four layout modes**:
-  - *Spring* — uniform repulsion + SNP-scaled spring rest length.
-  - *SNP-weighted repulsion* — repulsion scaled by the SNP distance between nodes,
-    with stronger springs and a wider rest-length range so edge length visibly
-    tracks SNP distance.
-  - *Stress (MDS)* — Kamada-Kawai stress layout (edge length tracks SNP distance).
-  - *Stiff springs* — stronger springs so rest lengths dominate.
+  - *Spring* — uniform repulsion + SNP-scaled spring rest length (mild log curve);
+    readable topology, schematic geometry.
+  - *SNP-weighted (MDS)* — classical MDS on √SNP distances, polished against every
+    pairwise distance, so drawn distances track √SNP distance for all pairs.
+  - *Stiff springs* — wide rest-length range (like SNP-weighted) with much
+    stronger springs and weaker repulsion, so drawn lengths follow SNP
+    distance closely and long bridges stay long.
+  - *Unscaled (raw)* — true scale: **1 SNP = 1 graph unit**, no log/sqrt
+    compression. The view is zoom-fitted (uniform zoom only, so ratios stay
+    exactly 1:1) with label sizes compensated, and node radii are in SNP
+    units. Drawn edge length ≈ SNP count; 0-SNP edges are drawn at a 1-unit
+    minimum. Reduce Node size if circles overlap in tight clusters.
 - **Live force simulation** with Play/Pause, plus Repulsion / Attraction / Speed sliders.
 - **Styling controls** — node-label size, edge-label font size, edge thickness.
 - **Export** to **SVG**, **PNG**, **PDF** (vector), or a standalone **HTML** file —
@@ -39,10 +59,14 @@ publication-ready figure — all locally, with no server and no data leaving you
   one column per metadata field) and color nodes by any column. Nodes mixing several
   categories are drawn as **pie charts**, or in a single user-chosen "mixed" color.
   A toggleable legend shows the category colors and sample counts.
-- **Reproducible trees** — MST tie-breaking is based on sample *names*, not matrix row
-  order, so the same samples always yield the same tree regardless of how the matrix
-  is ordered or which algorithm is selected.
+- **Deterministic trees, visible algorithm differences** — each MST algorithm uses its
+  natural tie-breaking (matrix scan/index order), so on tie-heavy SNP data Prim, Kruskal,
+  and Borůvka can produce visibly different trees — always with the same total weight.
+  Each is deterministic for a given matrix order.
 - **Fully client-side** — one HTML file, no dependencies, no tracking.
+- **NY State / Wadsworth Center branding** — official-style header lockup and an
+  **About** tab acknowledging the Wadsworth Center, the New York State Department of
+  Health, and New York State (also carried into the standalone HTML export).
 
 ---
 
@@ -90,15 +114,16 @@ A ready-to-use example is provided in
 | **Reset** | Restore the initial layout. |
 | **Export + Download** | Save the current view as SVG, PNG, PDF, or a standalone interactive HTML (keeps pan/zoom, tooltips, legend, metadata re-coloring, and font-size controls). |
 | **Zoom + / Zoom − / Fit** | Zoom and re-frame the view. |
-| **MST** | Choose Prim, Kruskal, or Boruvka. |
+| **MST** | Choose Prim, Kruskal, or Boruvka. Hover the MST or Layout control for a pop-up explaining the currently selected algorithm/mode. |
 | **Collapse** | Merge samples within 0–10 SNPs into single nodes. |
-| **Layout** | Spring, SNP-weighted repulsion, Stress (MDS), or Stiff springs. |
+| **Layout** | Spring, SNP-weighted (MDS), Stiff springs, or Unscaled (raw) — 1 SNP = 1 graph unit, no scaling. Hover for an explanation of the selected mode. |
 | **Repulsion / Attraction / Speed** | Tune the force simulation. |
 | **Label size / Edge font / Edge width** | Style the figure. |
 | **Metadata** | Upload a metadata table (`.tsv` or `.csv`; first column = sample name, one header row, one column per field). |
 | **Color by** | Pick the metadata column used to color nodes. |
 | **Node color** | *Pie chart* — mixed nodes show one wedge per category; *Mixed color* — mixed nodes use a single color chosen with the color picker. |
 | **Legend** | Show/hide the category legend (also hides when its header is clicked). |
+| **About** | Open the About dialog: Wadsworth Center / NY State acknowledgement, how to use TreeWeaver, privacy note, official-site links, and license. |
 
 **Mouse:** drag a node to pin and move it · drag the background to pan · scroll to zoom ·
 hover a node for details and per-node downloads.
@@ -123,7 +148,7 @@ Files are named after the uploaded matrix and the node label, e.g.
    tree is computed with the selected algorithm (see the [addendum](#addendum-mst-algorithms-in-detail)).
 2. **Collapse** — samples within the chosen SNP threshold are merged (union-find) into
    super-nodes; edges inside a group are dropped and the minimum edge between groups is kept.
-3. **Layout** — a force-directed (or stress) layout positions the nodes; node size grows
+3. **Layout** — a force-directed or MDS-based layout positions the nodes; node size grows
    with the square root of the number of samples it represents.
 4. **Render** — nodes are drawn as coloured circles, edges are labelled with the SNP
    distance, and everything is interactive.
@@ -155,8 +180,8 @@ Grows a single tree outward from a starting node.
 
 - **Complexity:** `O(n²)` time with a dense matrix, `O(n)` extra space. This is the fastest
   choice for the dense complete graphs TreeWeaver works with, which is why it is the default.
-- **Tie-breaking:** the first minimum found in scan order wins, so equal distances are
-  resolved deterministically by node index.
+- **Tie-breaking:** scan order — the first minimum found wins (strict `<` only), and
+  the tree starts from the first sample in the matrix.
 
 ### Kruskal's algorithm
 
@@ -191,16 +216,21 @@ Merges components by repeatedly taking each component's cheapest outgoing edge.
 
 When several edges share the same weight, an MST is **not unique** — different equally
 valid trees exist. This is very common with SNP data, where many distances are 0 or 1.
-To keep results reproducible, TreeWeaver resolves every tie using the **sample names**,
-not the matrix row/column order:
+TreeWeaver deliberately uses each algorithm's **natural** tie-breaking, based on matrix
+scan/index order:
 
-- among equal-weight edges, the edge whose endpoint labels are lexicographically
-  smallest wins;
-- **Prim** additionally starts from the sample with the smallest label, and when two
-  candidate parents give the same distance, the parent with the smaller label wins.
+- **Prim** starts from the first sample and takes the first minimum found in scan order;
+- **Kruskal** sorts by (weight, first index, second index);
+- **Borůvka** takes each component's first-cheapest outgoing edge in scan order.
 
-Because all three algorithms apply the same label-based rule, they produce the
-**same tree**, and re-ordering or re-numbering the matrix never changes the result.
+The three algorithms therefore always agree on **total weight**, but on tie-heavy data
+their trees can differ visibly in shape. On the fake validation matrix
+(`examples/fake_validation_matrix.tsv`, weight 815 for all three), Prim differs from
+Kruskal by 4 edges (a B03-centred star in cluster B vs Kruskal's B02–B05–B06 chain) and
+from Borůvka by 3 edges; Kruskal and Borůvka differ by 1 edge (C01–C04 vs C02–C05).
+Each algorithm is deterministic for a given matrix order — re-running gives the same
+tree — but re-ordering the matrix may change which equal-weight edges are chosen
+(never the total weight, which the harness verifies is permutation-invariant).
 Note that *subsampling* can still legitimately change the tree: removing samples changes
 the graph itself (e.g. which pair of samples forms the cheapest bridge between two
 distant clusters), and some MSTs of the full dataset simply no longer exist once nodes
@@ -233,6 +263,33 @@ the `c–a = 1` edge is simply ignored because `a` and `c` are already connected
 
 In practice, for a SNP distance matrix all three give the same total weight; switch between
 them to explore how ties are broken and how the tree shape changes.
+
+---
+
+## Validation with a fake SNP matrix
+
+[`examples/fake_validation_matrix.tsv`](examples/fake_validation_matrix.tsv) is a
+synthetic 50-sample matrix with known ground truth (see
+[`examples/fake_validation_metadata.tsv`](examples/fake_validation_metadata.tsv)):
+tight clusters A/B/D, a loose cluster C, an exact-tie square (four sides of
+exactly 20 SNPs), A→B and A→C transmission chains, far outliers (>120 SNPs to
+their nearest neighbour), and identical-coordinate pairs at exactly 0 SNPs.
+Regenerate it with `python3 tests/generate_fake_matrix.py`.
+
+[`tests/validate_treeweaver.js`](tests/validate_treeweaver.js) extracts the MST,
+collapse, and layout code from `treeweaver.html` and asserts, on this matrix:
+all three MST algorithms agree, are valid spanning trees, and are
+weight-invariant under permutation with visibly different tie shapes; the 0-SNP pairs, square, and grid edges are
+chosen; cluster bridges and outlier nearest-neighbour edges are correct;
+collapse partitions match an independent union-find oracle; and every layout
+meets its edge-length and all-pairs fidelity targets (including Unscaled at a
+true 1:1 ratio) and stays stable over hundreds of live-simulation steps. See
+[`docs/validation.html`](docs/validation.html) for annotated screenshots and a
+per-algorithm comparison. Run it with:
+
+```
+node tests/validate_treeweaver.js
+```
 
 ---
 
