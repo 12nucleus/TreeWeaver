@@ -13,20 +13,6 @@ publication-ready figure — all locally, with no server and no data leaving you
 
 ---
 
-## Branding & acknowledgement
-
-TreeWeaver is provided by the **Wadsworth Center**, **New York State Department of
-Health**, on behalf of **New York State** — *"Science in Pursuit of Health."* The app
-header mirrors official NY State / NYSDOH signage on
-[wadsworth.org](https://www.wadsworth.org/) and [ny.gov](https://www.ny.gov/): a white
-New York State pre-header over the DOH/Wadsworth bar, using the official colours
-(ny.gov `#154973` / `#0E324F`; DOH header `#43285D` with `#D5820D` and `#F6A704`
-accents). The wordmark is recreated as text/inline SVG so the single file keeps
-working fully offline. Click **About** (top right) for the acknowledgement, usage
-notes, privacy statement, and links to the official sites.
-
----
-
 ## Features
 
 - **Upload any distance matrix** (TSV) and build the MST on the fly.
