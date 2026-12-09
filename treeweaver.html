@@ -80,6 +80,18 @@
   #aboutOverlay { position: fixed; inset: 0; z-index: 50; display: none; align-items: center;
                   justify-content: center; background: rgba(14,50,79,.55); padding: 16px; }
   #aboutOverlay.open { display: flex; }
+  #saveOverlay { position: fixed; inset: 0; z-index: 60; display: none; align-items: center; justify-content: center; background: rgba(14,50,79,.55); padding: 16px; }
+  #saveOverlay.open { display: flex; }
+  .save-panel { background: #fff; color: #222; width: min(440px, 100%); border-radius: 10px; box-shadow: 0 12px 40px rgba(0,0,0,.35); border-top: 6px solid var(--doh-purple); padding: 18px 20px; }
+  .save-panel h3 { margin: 0 0 12px; color: var(--doh-purple); }
+  .save-panel label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 700; }
+  .save-panel input { font-size: 14px; padding: 7px 9px; border: 1px solid #bbb; border-radius: 5px; }
+  .save-panel .small { font-size: 12px; color: #555; line-height: 1.45; }
+  .save-btns { display: flex; gap: 8px; justify-content: flex-end; margin-top: 14px; }
+  .save-btns button { font-size: 13px; font-weight: 700; padding: 6px 16px; border-radius: 999px; cursor: pointer; }
+  #saveOk { background: var(--doh-purple); color: #fff; border: 1.5px solid var(--doh-purple); }
+  #saveOk:hover { background: var(--doh-purple-2); }
+  #saveCancel { background: transparent; color: var(--doh-purple); border: 1.5px solid var(--doh-purple); }
   .about-panel { background: #fff; color: #222; width: min(680px, 100%); max-height: 88vh; overflow-y: auto;
                  border-radius: 10px; box-shadow: 0 12px 40px rgba(0,0,0,.35); border-top: 6px solid var(--doh-purple); }
   .about-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px;
@@ -141,7 +153,7 @@
   <button id="play">&#9654; Play</button>
   <button id="reset">Reset</button>
   <label>Export <select id="exportFormat"><option value="svg">SVG</option><option value="png">PNG</option><option value="pdf">PDF</option><option value="html">HTML</option></select></label>
-  <button id="export">Download</button>
+  <button id="export">Save as…</button>
   <button id="zin">Zoom +</button>
   <button id="zout">Zoom &minus;</button>
   <button id="fit">Fit</button>
@@ -160,6 +172,15 @@
   <label id="metaModeLabel">Node color <select id="metaMode"><option value="pie">Pie chart</option><option value="mixed">Mixed color</option></select></label>
   <label id="mixedColorLabel">Mixed <input type="color" id="mixedColor" value="#8a8a8a"></label>
   <button id="legendToggle" style="display:none">Legend</button>
+  <button id="selSamplesBtn" style="display:none">Save selected samples</button>
+  <button id="selMatrixBtn" style="display:none">Save selected matrix</button>
+</div>
+<div id="saveOverlay" role="dialog" aria-modal="true" aria-labelledby="saveTitle">
+  <div class="save-panel">
+    <h3 id="saveTitle">Save as</h3>
+    <label>File name <input id="saveNameInput" type="text"></label>
+    <div class="save-btns"><button id="saveOk" type="button">Save</button><button id="saveCancel" type="button">Cancel</button></div>
+  </div>
 </div>
 <div id="aboutOverlay" role="dialog" aria-modal="true" aria-labelledby="aboutTitle">
   <div class="about-panel">
@@ -254,6 +275,7 @@ let edges = [];
 let byId = {};
 let initial = [];
 let nodeObjs = [];
+const selected = new Set(); // ids of currently selected nodes (click to select)
 let edgeObjs = [];
 
 // ---- metadata ----
@@ -813,6 +835,7 @@ function normalize() {
 
 // ---- build graph ----
 function buildGraph() {
+  selected.clear();
   const mst = computeMST();
   const { compId, members } = computeComponents(state.collapse);
   const cedges = collapseEdges(mst, compId);
@@ -900,6 +923,14 @@ function render() {
       c.setAttribute("stroke-width", "0.8");
       grp.appendChild(c);
     }
+    const sel = document.createElementNS(NS, "circle");
+    sel.setAttribute("r", n.r + 4);
+    sel.setAttribute("fill", "none");
+    sel.setAttribute("stroke", "#D5820D");
+    sel.setAttribute("stroke-width", "3");
+    sel.setAttribute("pointer-events", "none");
+    sel.style.display = selected.has(n.id) ? "" : "none";
+    grp.appendChild(sel);
     grp.style.cursor = "grab";
     const t = document.createElementNS(NS, "text");
     t.setAttribute("text-anchor", "middle");
@@ -908,11 +939,12 @@ function render() {
     t.setAttribute("pointer-events", "none");
     t.textContent = n.label;
     nodeLayer.appendChild(t);
-    const o = { n, grp, c, t };
+    const o = { n, grp, c, t, sel };
     nodeObjs.push(o);
     grp.addEventListener("pointerdown", ev => {
       ev.stopPropagation();
       ev.preventDefault();
+      toggleSelect(o.n);
       drag = o;
       o.n.pinned = true;
       const p = clientToGraph(ev);
@@ -929,8 +961,8 @@ function render() {
           [...o.n.metaCounts.entries()].map(([cat, cnt]) => `${cat} (${cnt})`).join(", ");
       }
       tip.innerHTML = `<b>${o.n.label}</b><br>samples: ${o.n.count}<br>${o.n.members}${extra}` +
-        `<div><button data-act="samples">Download samples</button>` +
-        `<button data-act="matrix">Download matrix</button></div>`;
+        `<div><button data-act="samples">Save this node's samples…</button>` +
+        `<button data-act="matrix">Save this node's matrix…</button></div>`;
       tip.style.display = "block";
       positionTip(ev);
     });
@@ -940,6 +972,7 @@ function render() {
     });
   }
   redraw();
+  updateSelectionUI();
 }
 
 function redraw() {
@@ -969,6 +1002,7 @@ function applyStyle() {
 
 let k = 1, tx = 0, ty = 0;
 let drag = null, dragOffset = { x: 0, y: 0 };
+let downPos = null, panDownPos = null;
 let panning = false, panStart = { x: 0, y: 0 };
 
 function applyTransform() {
@@ -1007,6 +1041,7 @@ svg.addEventListener("wheel", ev => {
 
 svg.addEventListener("pointerdown", ev => {
   panning = true;
+  panDownPos = { x: ev.clientX, y: ev.clientY };
   panStart = { x: ev.clientX, y: ev.clientY };
 });
 
@@ -1025,9 +1060,17 @@ window.addEventListener("pointermove", ev => {
   }
 });
 
-window.addEventListener("pointerup", () => {
-  if (drag) { drag.n.pinned = false; drag.grp.style.cursor = "grab"; drag = null; }
+window.addEventListener("pointerup", ev => {
+  const moved = (a, b) => a && b ? Math.hypot(ev.clientX - a.x, ev.clientY - a.y) : 99;
+  if (drag) {
+    drag.n.pinned = false; drag.grp.style.cursor = "grab"; drag = null;
+  } else if (panning && moved(panDownPos, ev) < 5) {
+    if (selected.size) { selected.clear(); updateSelectionUI(); }
+  }
   panning = false;
+});
+window.addEventListener("keydown", ev => {
+  if (ev.key === "Escape" && selected.size) { selected.clear(); updateSelectionUI(); }
 });
 
 const tip = document.getElementById("tooltip");
@@ -1043,16 +1086,67 @@ function safeName(s) {
 }
 function downloadSamples(o) {
   const names = o.n.membersIdx.map(i => LABELS[i]);
-  downloadBlob(new Blob([names.join("\n") + "\n"], { type: "text/plain" }),
-    PREFIX + "_" + safeName(o.n.label) + "_samples.txt");
+  saveBlob(new Blob([names.join("\n") + "\n"], { type: "text/plain" }),
+    PREFIX + "_" + safeName(o.n.label) + "_samples.txt",
+    [{ description: "Sample list", accept: { "text/plain": [".txt"] } }]);
 }
 function downloadMatrix(o) {
   const idx = o.n.membersIdx;
   const lines = ["	" + idx.map(i => LABELS[i]).join("	")];
   for (const i of idx) lines.push(LABELS[i] + "	" + idx.map(j => snp(i, j)).join("	"));
-  downloadBlob(new Blob([lines.join("\n") + "\n"], { type: "text/tab-separated-values" }),
-    PREFIX + "_" + safeName(o.n.label) + "_matrix.tsv");
+  saveBlob(new Blob([lines.join("\n") + "\n"], { type: "text/tab-separated-values" }),
+    PREFIX + "_" + safeName(o.n.label) + "_matrix.tsv",
+    [{ description: "TSV matrix", accept: { "text/tab-separated-values": [".tsv"] } }]);
 }
+// ---- node selection & bulk export ----
+// Click a node to toggle it in/out of the selection (multiple nodes
+// accumulate); clicking the background or pressing Esc clears all.
+// Selected nodes get an amber ring.
+function toggleSelect(node) {
+  // Every click toggles that node in/out of the selection, so multiple
+  // nodes accumulate naturally; click the background or press Esc to clear.
+  if (selected.has(node.id)) selected.delete(node.id);
+  else selected.add(node.id);
+  updateSelectionUI();
+}
+function updateSelectionUI() {
+  nodeObjs.forEach(o => { o.sel.style.display = selected.has(o.n.id) ? "" : "none"; });
+  const count = selectedSampleIdx().length;
+  const show = selected.size > 0;
+  const sb = document.getElementById("selSamplesBtn");
+  const mb = document.getElementById("selMatrixBtn");
+  sb.style.display = show ? "" : "none";
+  mb.style.display = show ? "" : "none";
+  if (show) {
+    sb.textContent = `Save selected samples (${count})`;
+    mb.textContent = `Save selected matrix (${count})`;
+  }
+}
+function selectedSampleIdx() {
+  const idxSet = new Set();
+  nodes.forEach(n => { if (selected.has(n.id)) n.membersIdx.forEach(i => idxSet.add(i)); });
+  return [...idxSet].sort((a, b) => LABELS[a] < LABELS[b] ? -1 : LABELS[a] > LABELS[b] ? 1 : 0);
+}
+function downloadSelectedSamples() {
+  const idx = selectedSampleIdx();
+  if (!idx.length) return;
+  const names = idx.map(i => LABELS[i]);
+  saveBlob(new Blob([names.join("\n") + "\n"], { type: "text/plain" }),
+    PREFIX + "_selected_" + names.length + "_samples.txt",
+    [{ description: "Sample list", accept: { "text/plain": [".txt"] } }]);
+}
+function downloadSelectedMatrix() {
+  const idx = selectedSampleIdx();
+  if (!idx.length) return;
+  const lines = ["\t" + idx.map(i => LABELS[i]).join("\t")];
+  for (const i of idx) lines.push(LABELS[i] + "\t" + idx.map(j => snp(i, j)).join("\t"));
+  saveBlob(new Blob([lines.join("\n") + "\n"], { type: "text/tab-separated-values" }),
+    PREFIX + "_selected_" + idx.length + "_matrix.tsv",
+    [{ description: "TSV matrix", accept: { "text/tab-separated-values": [".tsv"] } }]);
+}
+document.getElementById("selSamplesBtn").onclick = downloadSelectedSamples;
+document.getElementById("selMatrixBtn").onclick = downloadSelectedMatrix;
+
 tip.addEventListener("mouseenter", () => clearTimeout(hideTimer));
 tip.addEventListener("mouseleave", () => { tip.style.display = "none"; });
 tip.addEventListener("click", ev => {
@@ -1276,6 +1370,53 @@ function addExportLegend(el, scale) {
   el.appendChild(g);
 }
 
+// Save As: native file picker (custom name + folder) where available
+// (Chromium File System Access API), otherwise a name prompt + download.
+async function saveBlob(blob, suggestedName, types) {
+  if (window.showSaveFilePicker) {
+    try {
+      const handle = await window.showSaveFilePicker({ suggestedName, types });
+      const writable = await handle.createWritable();
+      await writable.write(blob);
+      await writable.close();
+      return;
+    } catch (err) {
+      if (err && err.name === "AbortError") return; // user cancelled
+      // fall through to fallback
+    }
+  }
+  const entered = await promptSaveName(suggestedName);
+  if (entered === null) return;
+  downloadBlob(blob, entered);
+}
+
+// In-page Save-As name dialog (fallback when showSaveFilePicker is
+// unavailable, e.g. on file:// pages). Resolves to the chosen name or null.
+function promptSaveName(suggestedName) {
+  return new Promise(resolve => {
+    const overlay = document.getElementById("saveOverlay");
+    const input = document.getElementById("saveNameInput");
+    const ok = document.getElementById("saveOk");
+    const cancel = document.getElementById("saveCancel");
+    input.value = suggestedName;
+    overlay.classList.add("open");
+    input.focus();
+    input.select();
+    const done = value => {
+      overlay.classList.remove("open");
+      ok.onclick = cancel.onclick = null;
+      input.onkeydown = null;
+      resolve(value);
+    };
+    ok.onclick = () => done(input.value.trim() || suggestedName);
+    cancel.onclick = () => done(null);
+    input.onkeydown = ev => {
+      if (ev.key === "Enter") done(input.value.trim() || suggestedName);
+      else if (ev.key === "Escape") { ev.stopPropagation(); done(null); }
+    };
+  });
+}
+
 function downloadBlob(blob, name) {
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
@@ -1303,7 +1444,8 @@ function cloneView() {
 function exportSVG() {
   const clone = cloneView();
   addExportLegend(clone, prepareExportCanvas(clone));
-  downloadBlob(new Blob([clone.outerHTML], { type: "image/svg+xml" }), PREFIX + ".svg");
+  saveBlob(new Blob([clone.outerHTML], { type: "image/svg+xml" }), PREFIX + ".svg",
+    [{ description: "SVG image", accept: { "image/svg+xml": [".svg"] } }]);
 }
 
 function exportPNG() {
@@ -1323,7 +1465,8 @@ function exportPNG() {
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
     URL.revokeObjectURL(url);
-    canvas.toBlob((blob) => downloadBlob(blob, PREFIX + ".png"));
+    canvas.toBlob((blob) => saveBlob(blob, PREFIX + ".png",
+      [{ description: "PNG image", accept: { "image/png": [".png"] } }]));
   };
   img.src = url;
 }
@@ -1468,7 +1611,8 @@ function exportPDF() {
   const out = new Uint8Array(total);
   let o = 0;
   for (const p of parts) { out.set(p, o); o += p.length; }
-  downloadBlob(new Blob([out], { type: "application/pdf" }), PREFIX + ".pdf");
+  saveBlob(new Blob([out], { type: "application/pdf" }), PREFIX + ".pdf",
+    [{ description: "PDF document", accept: { "application/pdf": [".pdf"] } }]);
 }
 
 // Standalone interactive HTML snapshot of the current view: same pan/zoom,
@@ -1702,7 +1846,8 @@ function exportHTML() {
     clone.outerHTML + "\n" +
     '<div id="hint">' + escTitle + " &middot; scroll to zoom &middot; drag to pan &middot; hover a node for details</div>\n" +
     "<scr" + "ipt>" + pageScript + "</scr" + "ipt>\n</body>\n</html>\n";
-  downloadBlob(new Blob([htmlDoc], { type: "text/html" }), PREFIX + ".html");
+  saveBlob(new Blob([htmlDoc], { type: "text/html" }), PREFIX + ".html",
+    [{ description: "HTML document", accept: { "text/html": [".html"] } }]);
 }
 
 document.getElementById("export").onclick = () => {

@@ -48,13 +48,15 @@ notes, privacy statement, and links to the official sites.
     minimum. Reduce Node size if circles overlap in tight clusters.
 - **Live force simulation** with Play/Pause, plus Repulsion / Attraction / Speed sliders.
 - **Styling controls** — node-label size, edge-label font size, edge thickness.
-- **Export** to **SVG**, **PNG**, **PDF** (vector), or a standalone **HTML** file —
+- **Save As export** to **SVG**, **PNG**, **PDF** (vector), or a standalone **HTML** file —
+  via the native Save-As picker (choose folder + custom file name) where available,
+  with an in-page file-name dialog fallback on `file://` pages —
   matching exactly what you see; the metadata legend is included in the image
   exports too (and respects hiding it on screen). The HTML export also embeds the
   metadata table and stays interactive: pan/zoom, hover tooltips, legend, and live
   re-coloring by any metadata column (pie or mixed mode), plus label/edge font-size
   controls — ideal for sharing.
-- **Per-node downloads** — hover a node to download its sample list and its sub-SNP matrix.
+- **Per-node & selected-node exports** — hover a node to save its sample list/sub-matrix; click nodes to toggle them in/out of a multi-selection (amber rings) and save the union as samples + matrix.
 - **Metadata coloring** — upload a metadata table (TSV/CSV: first column = sample name,
   one column per metadata field) and color nodes by any column. Nodes mixing several
   categories are drawn as **pie charts**, or in a single user-chosen "mixed" color.
@@ -112,7 +114,8 @@ A ready-to-use example is provided in
 | **Matrix** | Upload a `.tsv` distance matrix. |
 | **▶ Play / ⏸ Pause** | Start/stop the live force simulation. |
 | **Reset** | Restore the initial layout. |
-| **Export + Download** | Save the current view as SVG, PNG, PDF, or a standalone interactive HTML (keeps pan/zoom, tooltips, legend, metadata re-coloring, and font-size controls). |
+| **Export + Save as…** | Save the current view as SVG, PNG, PDF, or a standalone interactive HTML (keeps pan/zoom, tooltips, legend, metadata re-coloring, and font-size controls). Uses the native Save-As picker (choose folder + custom file name) when served over http(s)/localhost; on `file://` pages (where browsers block the picker) a name dialog is shown and the file goes to the browser's download folder. |
+| **Node selection** | Click nodes to toggle them in/out of the selection (amber rings; multiple nodes accumulate); click the background or press Esc to clear. The **Save selected samples/matrix** buttons then export the union of the selected nodes' samples (sorted by name). |
 | **Zoom + / Zoom − / Fit** | Zoom and re-frame the view. |
 | **MST** | Choose Prim, Kruskal, or Boruvka. Hover the MST or Layout control for a pop-up explaining the currently selected algorithm/mode. |
 | **Collapse** | Merge samples within 0–10 SNPs into single nodes. |
@@ -130,15 +133,24 @@ hover a node for details and per-node downloads.
 
 ---
 
-## Per-node downloads
+## Per-node and selected-node exports
 
 Hovering a node shows a tooltip with two buttons:
 
-- **Download samples** — a `.txt` with the sample names in that node (one per line).
-- **Download matrix** — a `.tsv` with the sub-SNP matrix for that node's members.
+- **Save samples…** — a `.txt` with the sample names in that node (one per line).
+- **Save matrix…** — a `.tsv` with the sub-SNP matrix for that node's members.
 
 Files are named after the uploaded matrix and the node label, e.g.
-`example_matrix_ISO-001_6_samples.txt`.
+`example_matrix_ISO-001_6_samples.txt`, and are saved via the native Save-As
+picker (choose folder + custom name) where available.
+
+**Multiple nodes:** click nodes to toggle them in/out of the selection (amber
+rings; plain clicks accumulate — no modifier key needed), click the background
+or press Esc to clear all. The toolbar
+then shows **Save selected samples (N)** and **Save selected matrix (N)**,
+exporting the union of all selected nodes' samples (sorted by sample name, so
+the two files correspond line-for-line). Dragging a node still moves it —
+selection toggles only on a click without drag.
 
 ---
 

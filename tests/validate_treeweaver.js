@@ -151,6 +151,23 @@ for (const t of [0, 2, 5]) {
   check("collapse@2: clusters A and B not merged", compOf("A01") !== compOf("B01"));
 }
 
+// ---------- selection export logic ----------
+{
+  eval(extract("function selectedSampleIdx", "function downloadSelectedSamples"));
+  const savedNodes = nodes;
+  nodes = [
+    { id: 0, membersIdx: [idx("B01"), idx("A01")] },
+    { id: 1, membersIdx: [idx("A01"), idx("C01")] },
+    { id: 2, membersIdx: [idx("OUT1")] },
+  ];
+  const selected = new Set([0, 1]);
+  const got = selectedSampleIdx().map(i => LABELS[i]);
+  check("selection: union of members, deduplicated, sorted by label", JSON.stringify(got) === JSON.stringify(["A01", "B01", "C01"]), got.join(","));
+  selected.clear();
+  check("selection: empty selection -> no samples", selectedSampleIdx().length === 0);
+  nodes = savedNodes;
+}
+
 // ---------- layouts ----------
 function buildGraphFor(mode) {
   state.layoutMode = mode;
