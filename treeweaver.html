@@ -160,11 +160,11 @@
   <label id="mstLabel" tabindex="0" title="Hover for an explanation">MST <select id="mstAlgo"><option value="prim">Prim</option><option value="kruskal">Kruskal</option><option value="boruvka">Boruvka</option></select></label>
   <label>Collapse <select id="collapse"><option value="0">0</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="8">8</option><option value="10">10</option></select></label>
   <label id="layoutLabel" tabindex="0" title="Hover for an explanation">Layout <select id="layoutMode"><option value="spring">Spring</option><option value="snp">SNP-weighted (MDS)</option><option value="stiff">Stiff springs</option><option value="raw">Unscaled (raw)</option></select></label>
-  <label>Repulsion <input type="range" id="repulsion" min="0.1" max="50" step="0.1" value="10"><span class="val" id="repulsionVal">10.0</span></label>
+  <label>Repulsion <input type="range" id="repulsion" min="0.1" max="30" step="0.1" value="10"><span class="val" id="repulsionVal">10.0</span></label>
   <label>Attraction <input type="range" id="attraction" min="0.1" max="10" step="0.1" value="0.1"><span class="val" id="attractionVal">0.1</span></label>
   <label>Speed <input type="range" id="speed" min="1" max="20" step="1" value="10"><span class="val" id="speedVal">10</span></label>
   <label>Label size <input type="range" id="labelScale" min="0.3" max="3" step="0.1" value="1"><span class="val" id="labelScaleVal">1.0</span></label>
-  <label>Node size <input type="range" id="nodeScale" min="0.3" max="3" step="0.1" value="0.3"><span class="val" id="nodeScaleVal">0.3</span></label>
+  <label>Node size <input type="range" id="nodeScale" min="0.3" max="3" step="0.1" value="1"><span class="val" id="nodeScaleVal">1.0</span></label>
   <label>Edge font <input type="range" id="edgeFont" min="4" max="24" step="1" value="11"><span class="val" id="edgeFontVal">11</span></label>
   <label>Edge width <input type="range" id="edgeWidth" min="0.5" max="6" step="0.1" value="1.2"><span class="val" id="edgeWidthVal">1.2</span></label>
   <label>Metadata <input type="file" id="metaFile" accept=".tsv,.txt,.csv,.tab"></label>
@@ -262,7 +262,7 @@ const state = {
   attraction: 0.1,
   speed: 10,
   labelScale: 1.0,
-  nodeScale: 0.3,
+  nodeScale: 1.0,
   edgeFont: 11,
   edgeWidth: 1.2,
   coordScale: 1,
@@ -511,17 +511,19 @@ function distinctColors(n) {
 // simulation uses this same function, so Play cannot drift from the
 // initial layout (previously the two rest-length formulas were duplicated).
 function restLength(w, mode, ideal) {
-  if (mode === "snp" || mode === "stiff") return ideal * (1 + 2 * Math.log1p(w));
-  return ideal * (1 + 0.5 * Math.log1p(w));
+  const base = (mode === "snp" || mode === "stiff")
+    ? ideal * (1 + 2 * Math.log1p(w))
+    : ideal * (1 + 0.5 * Math.log1p(w));
+  return base;
 }
 // [attractionMul, repulsionMul] per mode, shared by initial layout and the
 // live step. Stiff = much stronger springs + weaker repulsion, so drawn
 // lengths actually follow the rest lengths (previously only attraction x3,
 // which normalize-to-fit largely hid).
 function modeForces(mode) {
-  if (mode === "stiff") return [6.0, 0.35];
+  if (mode === "stiff") return [3.0, 1.0];
   if (mode === "snp") return [3.0, 1.0];
-  return [2.5, 0.7];
+  return [1.0, 1.0];
 }
 function layoutSpring(iterations, mode) {
   const n = nodes.length;
@@ -531,8 +533,8 @@ function layoutSpring(iterations, mode) {
   const repulsion = ideal * ideal * state.repulsion * repMul;
   const attraction = state.attraction * attMul;
   const rest = edges.map(e => restLength(e.w, mode, ideal));
-  let temp = 40;
-  const cooling = Math.pow(0.01, 1 / Math.max(1, iterations));
+  let temp = 70;
+  const cooling = 0.995;
   for (let it = 0; it < iterations; it++) {
     const dx = new Float64Array(n), dy = new Float64Array(n);
     for (let i = 0; i < n; i++) {
@@ -759,46 +761,13 @@ function layoutRaw(iterations, reset) {
   kkLayout(iterations, "raw");
 }
 
-// BFS tree embedding: place each child at its rest length from its parent
-// (golden-angle spread). A far better starting point than random positions,
-// which often tangled into poor local minima that Play then had to undo.
-function seedTreeLayout(mode) {
-  const n = nodes.length;
-  if (n < 2) return;
-  const ideal = 700 / Math.sqrt(n);
-  const adj = Array.from({ length: n }, () => []);
-  for (const e of edges) { adj[e.s].push([e.t, e.w]); adj[e.t].push([e.s, e.w]); }
-  nodes.forEach(nd => { nd.x = 0; nd.y = 0; });
-  const seen = new Uint8Array(n);
-  const ang = new Float64Array(n);
-  const queue = [0]; seen[0] = 1;
-  while (queue.length) {
-    const u = queue.shift();
-    let child = 0;
-    for (const [v, w] of adj[u]) {
-      if (seen[v]) continue;
-      seen[v] = 1; child++;
-      const a = ang[u] + child * 2.399963;
-      const d = restLength(w, mode, ideal);
-      nodes[v].x = nodes[u].x + d * Math.cos(a);
-      nodes[v].y = nodes[u].y + d * Math.sin(a);
-      ang[v] = a;
-      queue.push(v);
-    }
-  }
-  for (let i = 0; i < n; i++) {
-    if (!seen[i]) { const a = 2 * Math.PI * i / n; nodes[i].x = ideal * Math.cos(a); nodes[i].y = ideal * Math.sin(a); }
-  }
-}
-
 function layoutInitial() {
   state.coordScale = 1;
   nodes.forEach(n => { n.x = Math.random() * 1000; n.y = Math.random() * 1000; });
-  const springIters = nodes.length <= 80 ? 2500 : nodes.length <= 200 ? 1200 : 600;
   if (state.layoutMode === "raw") layoutRaw(150, true);
   else if (state.layoutMode === "snp") layoutSnp(300);
-  else if (state.layoutMode === "stiff") { seedTreeLayout("stiff"); layoutSpring(springIters, "stiff"); }
-  else { seedTreeLayout("spring"); layoutSpring(springIters, "spring"); }
+  else if (state.layoutMode === "stiff") layoutSpring(600, "stiff");
+  else layoutSpring(600, "spring");
 }
 
 function normalize() {
@@ -806,30 +775,21 @@ function normalize() {
   const minX = Math.min(...xs), maxX = Math.max(...xs);
   const minY = Math.min(...ys), maxY = Math.max(...ys);
   if (state.layoutMode === "raw") {
-    state.coordScale = 1;
     // Unscaled: translate only (centre), never scale -- 1 graph unit stays
-    // exactly 1 SNP. Centred slightly below mid-height to clear the toolbar.
+    // exactly 1 SNP.
     const cx = (minX + maxX) / 2, cy = (minY + maxY) / 2;
-    nodes.forEach(n => { n.x += W / 2 - cx; n.y += H / 2 + 60 - cy; });
+    nodes.forEach(n => { n.x += W / 2 - cx; n.y += H / 2 - cy; });
     return;
   }
-  const spanX = (maxX - minX) || 1, spanY = (maxY - minY) || 1;
-  const padX = 90, padTop = 260, padBottom = 110; // headroom for live expansion
-  const availW = W - 2 * padX, availH = H - padTop - padBottom;
-  const s = Math.min(availW / spanX, availH / spanY);
-  state.coordScale = s;
-  const offX = padX + (availW - spanX * s) / 2;
-  const offY = padTop + (availH - spanY * s) / 2;
-  nodes.forEach(n => { n.x = offX + (n.x - minX) * s; n.y = offY + (n.y - minY) * s; });
-  if (state.layoutMode === "snp") {
-    // Radii in sqrt-distance units (like positions): the default viewBox
-    // radii (~70 units) swamp the close centres of tight clusters and make
-    // the tree look bunched up even though centres are correctly placed.
-    nodes.forEach(n => {
-      n.rBase = (0.6 + Math.sqrt(n.count)) * 0.31 * s;
-      n.r = n.rBase * state.nodeScale;
-    });
-  }
+  const span = Math.max(maxX - minX, maxY - minY) || 1;
+  const pad = 60;
+  const s = (W - 2 * pad) / span;
+  // MDS live targets are in sqrt units; record the fit scale so live steps
+  // stay in the same units as the normalized positions. Force layouts
+  // (Spring/Stiff) deliberately run at natural scale (coordScale 1), as
+  // before, so Play expands them to their natural equilibrium.
+  state.coordScale = state.layoutMode === "snp" ? s : 1;
+  nodes.forEach(n => { n.x = pad + (n.x - minX) * s; n.y = pad + (n.y - minY) * s; });
 }
 
 // ---- build graph ----
@@ -1001,7 +961,7 @@ function applyStyle() {
 
 let k = 1, tx = 0, ty = 0;
 let drag = null, dragOffset = { x: 0, y: 0 };
-let downPos = null, panDownPos = null;
+let panDownPos = null;
 let panning = false, panStart = { x: 0, y: 0 };
 
 function applyTransform() {
@@ -1234,7 +1194,7 @@ function layoutStep(temp) {
 
 function loop() {
   if (!playing) return;
-  for (let s = 0; s < state.speed; s++) layoutStep(10);
+  for (let s = 0; s < state.speed; s++) layoutStep(5);
   redraw();
   requestAnimationFrame(loop);
 }
@@ -1259,7 +1219,7 @@ document.getElementById("reset").onclick = () => {
   playing = false;
   playButton.textContent = "▶ Play";
   playButton.classList.remove("active");
-  nodes.forEach((n, i) => { n.x = initial[i].x; n.y = initial[i].y; });
+  nodes.forEach((n, i) => { n.x = initial[i].x; n.y = initial[i].y; n.pinned = false; });
   redraw();
 };
 
@@ -1935,13 +1895,15 @@ layoutSelect.value = state.layoutMode;
 layoutSelect.onchange = () => { state.layoutMode = layoutSelect.value; rebuild(); };
 
 function rebuild() {
+  playing = false;
+  playButton.textContent = "▶ Play";
+  playButton.classList.remove("active");
   buildGraph();
   computeSnpMean();
   buildLegend();
   k = 1; tx = 0; ty = 0;
   applyTransform();
   if (state.layoutMode === "raw") applyRawFit();
-  startPlay();
 }
 
 // ---- legend ----
