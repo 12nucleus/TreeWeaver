@@ -261,7 +261,6 @@ const state = {
   repulsion: 10.0,
   attraction: 0.1,
   speed: 10,
-  bounded: true,
   labelScale: 1.0,
   nodeScale: 0.3,
   edgeFont: 11,
@@ -1032,7 +1031,7 @@ svg.addEventListener("wheel", ev => {
   ev.preventDefault();
   const p = clientToViewBox(ev);
   const factor = ev.deltaY < 0 ? 1.15 : 1 / 1.15;
-  const nk = Math.max(0.01, Math.min(25, k * factor));
+  const nk = Math.max(0.001, Math.min(100, k * factor));
   tx = p.x - (p.x - tx) * (nk / k);
   ty = p.y - (p.y - ty) * (nk / k);
   k = nk;
@@ -1222,18 +1221,6 @@ function layoutStep(temp) {
     const ux = ddx / d, uy = ddy / d;
     dx[a.id] -= f * ux; dy[a.id] -= f * uy;
     dx[b.id] += f * ux; dy[b.id] += f * uy;
-  }
-  if (state.bounded) {
-    // Keep the live graph inside the visible area (top margin clears the
-    // brand bar + toolbar); a safety net against slow expansion drift.
-    const mL = 40, mR = 40, mT = 230, mB = 40;
-    for (let i = 0; i < n; i++) {
-      const nd = nodes[i];
-      if (nd.x < mL) dx[i] += (mL - nd.x);
-      if (nd.x > W - mR) dx[i] -= (nd.x - (W - mR));
-      if (nd.y < mT) dy[i] += (mT - nd.y);
-      if (nd.y > H - mB) dy[i] -= (nd.y - (H - mB));
-    }
   }
   for (let i = 0; i < n; i++) {
     if (nodes[i].pinned) continue;
@@ -1720,7 +1707,7 @@ function exportHTML() {
     "svg.addEventListener('wheel',function(e){e.preventDefault();" +
     "var pt=svg.createSVGPoint();pt.x=e.clientX;pt.y=e.clientY;" +
     "var p=pt.matrixTransform(svg.getScreenCTM().inverse());" +
-    "var f=e.deltaY<0?1.15:1/1.15;var nk=Math.max(0.01,Math.min(25,k*f));" +
+    "var f=e.deltaY<0?1.15:1/1.15;var nk=Math.max(0.001,Math.min(100,k*f));" +
     "tx=p.x-(p.x-tx)*(nk/k);ty=p.y-(p.y-ty)*(nk/k);k=nk;ap();},{passive:false});\n" +
     "svg.addEventListener('pointerdown',function(e){pan=true;ps={x:e.clientX,y:e.clientY};});\n" +
     "window.addEventListener('pointermove',function(e){if(!pan)return;" +
@@ -1858,8 +1845,8 @@ document.getElementById("export").onclick = () => {
   else exportSVG();
 };
 
-document.getElementById("zin").onclick = () => { k = Math.min(25, k * 1.2); applyTransform(); };
-document.getElementById("zout").onclick = () => { k = Math.max(0.01, k / 1.2); applyTransform(); };
+document.getElementById("zin").onclick = () => { k = Math.min(100, k * 1.2); applyTransform(); };
+document.getElementById("zout").onclick = () => { k = Math.max(0.001, k / 1.2); applyTransform(); };
 function fitView() {
   const xs = nodes.map(n => n.x);
   const ys = nodes.map(n => n.y);

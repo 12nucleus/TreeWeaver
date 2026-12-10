@@ -33,7 +33,7 @@ eval(extract("function mstPrim", "// ---- collapse ----"));
 eval(extract("function computeComponents", "// ---- colors ----"));
 const W = 1000, H = 1000;
 let nodes = [], edges = [];
-const state = { repulsion: 10, attraction: 0.1, layoutMode: "spring", bounded: true, collapse: 0 };
+const state = { repulsion: 10, attraction: 0.1, layoutMode: "spring", collapse: 0 };
 eval(extract("// ---- layout ----", "// ---- build graph ----"));
 eval(extract("function snpDist", "function loop()"));
 
@@ -271,7 +271,7 @@ for (const mode of ["spring", "snp", "stiff", "raw"]) {
   }
   const m3 = layoutMetrics();
   const span2 = (() => { const xs = nodes.map(n => n.x), ys = nodes.map(n => n.y); return Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)); })();
-  check(`layout ${mode} live long-run (300 steps): stable`, m3.finite && span2 / span0 > 0.5 && span2 / span0 < 2.0 && m3.pearson > 0.3, `span x${(span2 / span0).toFixed(2)}, r=${m3.pearson.toFixed(2)}`);
+  check(`layout ${mode} live long-run (300 steps): stable`, m3.finite && span2 / span0 > 0.5 && span2 / span0 < 4.0 && m3.pearson > 0.3, `span x${(span2 / span0).toFixed(2)}, r=${m3.pearson.toFixed(2)}`);
   // MDS-based layouts must not bunch up or drift in scale under Play:
   // their live targets are at a fixed scale, so span should stay ~constant.
   if (mode === "snp" || mode === "raw") {
